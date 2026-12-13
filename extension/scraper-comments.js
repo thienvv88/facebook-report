@@ -231,7 +231,7 @@
   }
 
   function getButtonLabel(btn) {
-    const t = (btn.textContent || '').replace(/\s+/g, ' ').trim();
+    const t = (btn.innerText || btn.textContent || '').replace(/\s+/g, ' ').trim();
     if (t) return t;
     return (btn.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
   }
@@ -373,7 +373,7 @@
       if (!isElementVisible(b)) continue;
       const lbl = getButtonLabel(b);
       if (!lbl || lbl.length > 140) continue;
-      if (/(?:most relevant|top comments|newest|phù hợp nhất|bình luận phù hợp nhất|bình luận liên quan nhất|liên quan nhất|hàng đầu|mới nhất)/i.test(lbl)) {
+      if (/(?:most relevant|top comments|newest|phù hợp nhất|bình luận phù hợp nhất|bình luận liên quan nhất|sắp xếp bình luận|liên quan nhất|hàng đầu|mới nhất)/i.test(lbl)) {
         filterBtn = b;
         if (b.getAttribute('aria-haspopup') === 'menu' || lbl.length <= 45) break;
       }
@@ -1440,7 +1440,7 @@
   }
 
   const MORE_COMMENTS_RE = /(?:(?:view|see|load|show)\s+(?:(?:all|more|previous|hidden|[\d.,]+\s*(?:k|m)?)\s+)*comments?(?:\s*\([\d.,kKmM+]+\))?|\b[\d.,]+\s*(?:k|m)?\s*more\s+comments?(?![\p{L}])|(?:xem|hiển thị|tải)\s+(?:(?:thêm|tất cả|các|nhiều|[\d.,]+\s*(?:k|n|tr|nghìn|triệu)?)\s+)*bình luận(?:\s+(?:trước|khác|bị ẩn|nữa|mới hơn))?(?:\s*\([\d.,kKmMnN+]+\))?|\b[\d.,]+\s*(?:k|n|tr|nghìn|triệu)?\s*bình luận\s+(?:khác|trước|bị ẩn|nữa)(?![\p{L}]))/iu;
-  const REPLY_BTN_RE = /(?:replied\s*·|đã trả lời\s*·|(?:view|see|load|show)\s+(?:(?:all|more|previous|other|[\d.,]+\s*(?:k|m)?)\s+)*repl(?:y|ies)(?:\s*\([\d.,kKmM+]+\))?|\b[\d.,]+\s*(?:k|m)?\s*more\s+repl(?:y|ies)(?![\p{L}])|(?:xem|hiển thị|tải)\s+(?:(?:thêm|tất cả|các|nhiều|[\d.,]+\s*(?:k|n|tr|nghìn|triệu)?)\s+)*(?:phản hồi|câu trả lời)(?:\s+(?:trước|khác|nữa|mới hơn))?(?:\s*\([\d.,kKmMnN+]+\))?|\b[\d.,]+\s*(?:k|n|tr|nghìn|triệu)?\s*(?:phản hồi|câu trả lời)\s+(?:khác|trước|nữa)(?![\p{L}]))/iu;
+  const REPLY_BTN_RE = /(?:(?<![\p{L}])(?:replied|đã trả lời)\s*(?:[·•\-]\s*)?(?:(?:xem|view|see)\s+)?(?:\d[\d.,]*\s*(?:k|m|n|tr)?\s*)?(?:repl(?:y|ies)|phản hồi|câu trả lời)|(?<![\p{L}])(?:view|see|load|show)\s+(?:(?:all|more|previous|other|[\d.,]+\s*(?:k|m)?)\s+)*repl(?:y|ies)(?:\s*\([\d.,kKmM+]+\))?|\b[\d.,]+\s*(?:k|m)?\s*more\s+repl(?:y|ies)(?![\p{L}])|(?<![\p{L}])(?:xem|hiển thị|tải)\s+(?:(?:thêm|tất cả|các|nhiều|[\d.,]+\s*(?:k|n|tr|nghìn|triệu)?)\s+)*(?:phản hồi|câu trả lời)(?:\s+(?:trước|khác|nữa|mới hơn))?(?:\s*\([\d.,kKmMnN+]+\))?|\b[\d.,]+\s*(?:k|n|tr|nghìn|triệu)?\s*(?:phản hồi|câu trả lời)(?:\s+(?:khác|trước|nữa))?(?![\p{L}]))/iu;
 
   function isExcludedControlLabel(btn, lbl, collectedCount) {
     if (!lbl || lbl.length > 140) return true;
@@ -1455,7 +1455,15 @@
     return false;
   }
 
-  async function smartScrollComments(scope, mainPostArticle, searchRoot, isNudge) {
+  function isExcludedReplyButton(btn, lbl) {
+    if (!lbl || lbl.length > 160) return true;
+    const hasPopup = btn.getAttribute('aria-haspopup');
+    if (hasPopup === 'menu' || hasPopup === 'listbox') return true;
+    if (/^(?:reply|phản hồi|trả lời|like|thích|share|chia sẻ|hide|ẩn)$/i.test(lbl)) return true;
+    return false;
+  }
+
+  function getCommentScrollContainers(scope, mainPostArticle, searchRoot) {
     const scrollContainers = new Set();
     const cmts = getCommentArticles(scope, mainPostArticle);
     let cur = cmts.length > 0 ? cmts[cmts.length - 1] : scope;
@@ -1485,8 +1493,15 @@
         } catch (e) {}
       }
     }
+    return Array.from(scrollContainers);
+  }
 
-    if (scrollContainers.size > 0) {
+  async function smartScrollComments(scope, mainPostArticle, searchRoot, isNudge) {
+    const scrollContainers = getCommentScrollContainers(scope, mainPostArticle, searchRoot);
+    const cmts = getCommentArticles(scope, mainPostArticle);
+    const root = searchRoot || scope;
+
+    if (scrollContainers.length > 0) {
       for (const sc of scrollContainers) {
         try {
           if (isNudge) {
@@ -1807,27 +1822,25 @@
         }
       }
 
-      // ==================== PHASE 2: EXPAND ALL REPLIES (REUSED-BUTTON SAFE) ====================
-      if (opts.includeReplies && collectedMap.size < opts.maxComments && Date.now() - startTime < opts.maxDurationMs && stopReason !== 'NO_NEW_COMMENTS_STALLED') {
+      // ==================== PHASE 2: EXPAND ALL REPLIES (REUSED-BUTTON & TOP-TO-BOTTOM SWEEP SAFE) ====================
+      if (opts.includeReplies && collectedMap.size < opts.maxComments && Date.now() - startTime < opts.maxDurationMs) {
+        lastNewCommentAt = Date.now();
+        if (stopReason === 'NO_NEW_COMMENTS_STALLED') {
+          stopReason = 'NO_MORE_CONTROLS_AND_IDLE';
+        }
         let repRounds = 0;
         let repIdle = 0;
+        let didTopSweep = false;
 
-        while (Date.now() - startTime < opts.maxDurationMs && repRounds < 160) {
-          if (collectedMap.size >= opts.maxComments) {
-            stopReason = 'MAX_REACHED';
-            break;
-          }
-          searchRoot = getControlSearchRoot(scope, mainPostArticle);
-          const prevTotal = collectedMap.size;
-          const buttons = Array.from(searchRoot.querySelectorAll('[role="button"], button, span[role="button"]'));
-          let repInRound = 0;
-
-          for (const btn of buttons) {
-            if (repInRound >= 10) break;
-            if (!isInsideAllowedRoot(btn, searchRoot, mainPostArticle)) continue;
+        function clickVisibleRepliesInRoot(rootEl, maxClicks) {
+          const btns = Array.from(rootEl.querySelectorAll('[role="button"], button, span[role="button"]'));
+          let clicks = 0;
+          for (const btn of btns) {
+            if (clicks >= maxClicks) break;
+            if (!isInsideAllowedRoot(btn, rootEl, mainPostArticle)) continue;
             if (!isElementVisible(btn)) continue;
             const lbl = getButtonLabel(btn);
-            if (!lbl || lbl.length > 140) continue;
+            if (isExcludedReplyButton(btn, lbl)) continue;
             if (!REPLY_BTN_RE.test(lbl)) continue;
 
             const st = replyBtnState.get(btn) || { lastText: '', sameTextClicks: 0, totalClicks: 0 };
@@ -1844,17 +1857,92 @@
 
             triggerRealisticClick(btn);
             clickedReplies++;
-            repInRound++;
+            clicks++;
           }
+          return clicks;
+        }
+
+        while (Date.now() - startTime < opts.maxDurationMs && repRounds < 160) {
+          if (collectedMap.size >= opts.maxComments) {
+            stopReason = 'MAX_REACHED';
+            break;
+          }
+          searchRoot = getControlSearchRoot(scope, mainPostArticle);
+          const prevTotal = collectedMap.size;
+          const repInRound = clickVisibleRepliesInRoot(searchRoot, 10);
 
           expandTruncatedTexts(scope, mainPostArticle, searchRoot);
 
           if (repInRound === 0) {
             harvestVisible(scope, mainPostArticle, collectedMap, sigToKey, postPageName);
-            break;
+            if (didTopSweep) break;
+            didTopSweep = true;
+
+            let sweepClicks = 0;
+            const scList = getCommentScrollContainers(scope, mainPostArticle, searchRoot);
+            if (scList.length > 0) {
+              for (const sc of scList) {
+                const maxH = sc.scrollHeight || 0;
+                const stepPx = Math.max(240, Math.round((sc.clientHeight || 300) * 0.7));
+                let pos = 0;
+                let steps = 0;
+                while (pos <= maxH && steps < 45 && Date.now() - startTime < opts.maxDurationMs && collectedMap.size < opts.maxComments) {
+                  try {
+                    sc.scrollTop = pos;
+                    sc.dispatchEvent(new Event('scroll', { bubbles: true }));
+                  } catch (e) {}
+                  await sleep(260);
+                  const beforeStep = collectedMap.size;
+                  harvestVisible(scope, mainPostArticle, collectedMap, sigToKey, postPageName);
+                  const c = clickVisibleRepliesInRoot(searchRoot, 8);
+                  expandTruncatedTexts(scope, mainPostArticle, searchRoot);
+                  if (c > 0) {
+                    sweepClicks += c;
+                    await waitForNetworkAndDom(searchRoot, beforeStep, true);
+                  }
+                  if (collectedMap.size > beforeStep) {
+                    lastNewCommentAt = Date.now();
+                  }
+                  rounds++;
+                  steps++;
+                  pos += stepPx;
+                  const src = countSources();
+                  emitProgress({
+                    phase: `Chu kỳ ${cycles} • Pha 2: Quét & mở phản hồi từ trên xuống`,
+                    collectedCount: collectedMap.size,
+                    expectedTotal,
+                    domCount: src.domCount,
+                    graphqlCount: Math.max(src.gqlCount, graphqlCapturedCount),
+                    switchedFilter,
+                    rounds,
+                    clickedMore,
+                    clickedReplies
+                  }, false);
+                }
+              }
+            } else {
+              const cmts = getCommentArticles(scope, mainPostArticle);
+              if (cmts.length > 2) {
+                const jump = Math.max(1, Math.ceil(cmts.length / 20));
+                for (let ci = 0; ci < cmts.length && Date.now() - startTime < opts.maxDurationMs; ci += jump) {
+                  try { cmts[ci].scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) {}
+                  await sleep(180);
+                  const beforeStep = collectedMap.size;
+                  harvestVisible(scope, mainPostArticle, collectedMap, sigToKey, postPageName);
+                  const c = clickVisibleRepliesInRoot(searchRoot, 8);
+                  if (c > 0) {
+                    sweepClicks += c;
+                    await waitForNetworkAndDom(searchRoot, beforeStep, true);
+                  }
+                  if (collectedMap.size > beforeStep) lastNewCommentAt = Date.now();
+                }
+              }
+            }
+
+            if (sweepClicks === 0) break;
+            continue;
           }
 
-          await smartScrollComments(scope, mainPostArticle, searchRoot, false);
           await waitForNetworkAndDom(searchRoot, prevTotal, true);
 
           repRounds++;

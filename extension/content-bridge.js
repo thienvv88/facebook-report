@@ -2,7 +2,7 @@
   if (window.__FB_REPORT_BRIDGE_INSTALLED__) return;
   window.__FB_REPORT_BRIDGE_INSTALLED__ = true;
 
-  const EXT_VERSION = '2.3.0';
+  const EXT_VERSION = '2.3.1';
   const REQ_CHANNEL = 'FB_REPORT_EXT';
   const RES_CHANNEL = 'FB_REPORT_EXT_RES';
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Facebook Post Report Pro — Scanner",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "Quét chỉ số bài viết Facebook công khai (Reactions 7 loại, Comments, Shares, View Post, View Video/Reel) miễn phí qua trình duyệt cho Facebook Post Report Pro.",
   "permissions": [
     "tabs",

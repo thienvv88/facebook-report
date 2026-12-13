@@ -32,58 +32,130 @@ function parseCompactViews(raw) {
   return Number.isFinite(intV) ? Math.max(0, intV) : 0;
 }
 
-async function fetchPublicVideoViews(url) {
+function decodeHtmlEntities(s) {
+  return String(s || '')
+    .replace(/&middot;/gi, '·')
+    .replace(/&#xb7;/gi, '·')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+      try { return String.fromCodePoint(parseInt(hex, 16)); } catch (e) { return _; }
+    })
+    .replace(/&#(\d+);/g, (_, dec) => {
+      try { return String.fromCodePoint(parseInt(dec, 10)); } catch (e) { return _; }
+    });
+}
+
+async function fetchPublicVideoViews(primaryUrl, fallbackUrl) {
+  const attempts = [];
   try {
-    if (!url) return 0;
-    const pubUrl = String(url).replace(/^https:\/\/(?:web|m|mbasic)\.facebook\.com/i, 'https://www.facebook.com');
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 8000);
-    let html = '';
-    try {
-      const resp = await fetch(pubUrl, {
-        credentials: 'omit',
-        redirect: 'follow',
-        signal: ctrl.signal
-      });
-      if (!resp.ok) return 0;
-      html = await resp.text();
-    } finally {
-      clearTimeout(timer);
+    const rawList = [primaryUrl, fallbackUrl].filter(Boolean);
+    if (rawList.length === 0) return { views: 0, attempts };
+
+    const normWww = (u) => String(u).replace(/^https:\/\/(?:web|m|mbasic)\.facebook\.com/i, 'https://www.facebook.com');
+    const candidates = [];
+    const seenUrls = new Set();
+    const addCandidate = (u) => {
+      if (!u) return;
+      const clean = String(u).trim();
+      if (!seenUrls.has(clean)) {
+        seenUrls.add(clean);
+        candidates.push(clean);
+      }
+    };
+
+    for (const u of rawList) addCandidate(normWww(u));
+    const joined = rawList.join(' ');
+    const idMatch = joined.match(/\/(?:reel|videos)\/(\d+)|[?&]v=(\d+)/i);
+    const targetId = idMatch ? (idMatch[1] || idMatch[2]) : '';
+    if (targetId) {
+      addCandidate(`https://www.facebook.com/watch/?v=${targetId}`);
+      if (/\/reel\//i.test(joined)) {
+        addCandidate(`https://m.facebook.com/reel/${targetId}`);
+      }
     }
-    if (!html) return 0;
 
     let bestViews = 0;
-    const idMatch = pubUrl.match(/\/(?:reel|videos)\/(\d+)|[?&]v=(\d+)/i);
-    const targetId = idMatch ? (idMatch[1] || idMatch[2]) : '';
 
-    if (targetId) {
-      let idx = 0;
-      while ((idx = html.indexOf(targetId, idx)) !== -1) {
-        const win = html.slice(Math.max(0, idx - 2500), Math.min(html.length, idx + 4000));
-        const rx = /"(?:play_count|video_view_count|unified_video_view_count|video_play_count|video_post_view_count)"\s*:\s*(\d+)/g;
-        let m;
-        while ((m = rx.exec(win)) !== null) {
-          const val = parseInt(m[1], 10);
-          if (Number.isFinite(val) && val > bestViews) bestViews = val;
+    for (const targetUrl of candidates.slice(0, 4)) {
+      const att = { url: targetUrl, status: 0, htmlLen: 0, ogTitle: '', err: '' };
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
+      let html = '';
+      try {
+        const resp = await fetch(targetUrl, {
+          credentials: 'omit',
+          redirect: 'follow',
+          signal: ctrl.signal,
+          headers: {
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.9'
+          }
+        });
+        att.status = resp.status;
+        if (resp.ok) {
+          html = await resp.text();
+          att.htmlLen = html.length;
         }
-        idx += targetId.length;
+      } catch (e) {
+        att.err = e && e.message ? e.message : 'fetch_err';
+      } finally {
+        clearTimeout(timer);
       }
+
+      if (html) {
+        if (targetId) {
+          let idx = 0;
+          while ((idx = html.indexOf(targetId, idx)) !== -1) {
+            const win = html.slice(Math.max(0, idx - 3000), Math.min(html.length, idx + 4500));
+            const rx = /"(?:play_count|video_view_count|unified_video_view_count|video_play_count|video_post_view_count|play_count_reduced)"\s*:\s*(\d+)/g;
+            let m;
+            while ((m = rx.exec(win)) !== null) {
+              const val = parseInt(m[1], 10);
+              if (Number.isFinite(val) && val > bestViews) bestViews = val;
+            }
+            const rxStr = /"(?:i18n_play_count|play_count_text)"\s*:\s*"([^"]+)"/g;
+            while ((m = rxStr.exec(win)) !== null) {
+              const val = parseCompactViews(m[1]);
+              if (val > bestViews) bestViews = val;
+            }
+            idx += targetId.length;
+          }
+        }
+
+        const viewRx = /([0-9]+(?:[.,][0-9]+)*\s*(?:nghìn|nghin|triệu|trieu|tỷ|ty|tr|k|m|b|n)?)\s*(?:views?|plays?|lượt xem|lượt phát)(?![\p{L}])/iu;
+        const metaRx = /<meta[^>]+(?:property|name)=["'](?:og:title|twitter:title|og:image:alt|twitter:image:alt)["'][^>]*content=["']([^"']+)["']|<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:og:title|twitter:title|og:image:alt|twitter:image:alt)["']/gi;
+        let mm;
+        while ((mm = metaRx.exec(html)) !== null) {
+          const content = decodeHtmlEntities(mm[1] || mm[2] || '');
+          if (!att.ogTitle) att.ogTitle = content.slice(0, 90);
+          const vm = content.match(viewRx);
+          if (vm) {
+            const val = parseCompactViews(vm[1]);
+            if (val > bestViews) bestViews = val;
+          }
+        }
+
+        const titleM = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+        if (titleM && titleM[1]) {
+          const tDecoded = decodeHtmlEntities(titleM[1]);
+          if (!att.ogTitle) att.ogTitle = tDecoded.slice(0, 90);
+          const vm = tDecoded.match(viewRx);
+          if (vm) {
+            const val = parseCompactViews(vm[1]);
+            if (val > bestViews) bestViews = val;
+          }
+        }
+      }
+
+      attempts.push(att);
+      if (bestViews > 0) break;
     }
 
-    const metaRx = /<meta[^>]+(?:property|name)=["'](?:og:title|twitter:title|og:image:alt|twitter:image:alt)["'][^>]*content=["']([^"']+)["']|<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:og:title|twitter:title|og:image:alt|twitter:image:alt)["']/gi;
-    let mm;
-    while ((mm = metaRx.exec(html)) !== null) {
-      const content = (mm[1] || mm[2] || '').replace(/&middot;/gi, '·').replace(/&#xb7;/gi, '·');
-      const vm = content.match(/([0-9]+(?:[.,][0-9]+)*\s*(?:nghìn|nghin|triệu|trieu|tỷ|ty|tr|k|m|b|n)?)\s*(?:views?|plays?|lượt xem|lượt phát)(?![\p{L}])/iu);
-      if (vm) {
-        const val = parseCompactViews(vm[1]);
-        if (val > bestViews) bestViews = val;
-      }
-    }
-
-    return bestViews;
+    return { views: bestViews, attempts };
   } catch (e) {
-    return 0;
+    return { views: 0, attempts };
   }
 }
 
@@ -201,11 +273,11 @@ async function scanUrlInTab(url, waitMs) {
     }
 
     if (res.ok && res.data && (res.data.postType === 'reels' || res.data.postType === 'video') && !(res.data.viewVideo > 0)) {
-      const pubViews = await fetchPublicVideoViews(res.data.canonicalUrl || url);
-      if (pubViews > 0) {
-        res.data.viewVideo = pubViews;
-        if (res.debug) res.debug.publicMetaViews = pubViews;
+      const pubRes = await fetchPublicVideoViews(url, res.data.canonicalUrl);
+      if (pubRes.views > 0) {
+        res.data.viewVideo = pubRes.views;
       }
+      if (res.debug) res.debug.publicViewsInfo = pubRes;
     }
 
     return res;
@@ -333,11 +405,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       try {
         const res = await executeScraperOnTab(active.id);
         if (res && res.ok && res.data && (res.data.postType === 'reels' || res.data.postType === 'video') && !(res.data.viewVideo > 0)) {
-          const pubViews = await fetchPublicVideoViews(res.data.canonicalUrl || res.data.url || active.url);
-          if (pubViews > 0) {
-            res.data.viewVideo = pubViews;
-            if (res.debug) res.debug.publicMetaViews = pubViews;
+          const pubRes = await fetchPublicVideoViews(active.url, res.data.canonicalUrl || res.data.url);
+          if (pubRes.views > 0) {
+            res.data.viewVideo = pubRes.views;
           }
+          if (res.debug) res.debug.publicViewsInfo = pubRes;
         }
         sendResponse(res || { ok: false, errorCode: 'EMPTY', errorMessage: 'Không đọc được dữ liệu.' });
       } catch (e) {

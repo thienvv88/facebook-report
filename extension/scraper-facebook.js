@@ -359,6 +359,8 @@
         !text.includes('video_play_count') &&
         !text.includes('play_count_reduced') &&
         !text.includes('play_count') &&
+        !text.includes('i18n_play_count') &&
+        !text.includes('display_views') &&
         !text.includes('view_count') &&
         !text.includes('creation_time') &&
         !text.includes('i18n_reaction_count') &&
@@ -439,6 +441,13 @@
             targetMeta.durationSec = Math.round(obj.playable_duration_in_ms / 1000);
           }
 
+          const parseViewValue = (val) => {
+            if (val == null) return 0;
+            if (typeof val === 'object') {
+              return parseCompactNumber(val.count ?? val.total_count ?? val.text ?? val.value ?? 0);
+            }
+            return parseCompactNumber(val);
+          };
           const vViewCandidates = [
             obj.video_view_count,
             obj.unified_video_view_count,
@@ -449,6 +458,13 @@
             obj.video_play_count,
             obj.playCount,
             obj.fb_reel_view_count,
+            obj.view_count_reduced,
+            obj.video_view_count_reduced,
+            obj.i18n_play_count,
+            obj.play_count_text,
+            obj.total_play_count,
+            obj.video_plays,
+            obj.display_views,
             obj.video_view_count_renderer && obj.video_view_count_renderer.feedback && obj.video_view_count_renderer.feedback.video_view_count,
             obj.video_view_count_renderer && obj.video_view_count_renderer.feedback && obj.video_view_count_renderer.feedback.play_count
           ];
@@ -456,7 +472,7 @@
             vViewCandidates.push(obj.view_count);
           }
           for (const vc of vViewCandidates) {
-            const parsed = parseCompactNumber(vc);
+            const parsed = parseViewValue(vc);
             if (parsed > targetMeta.videoViews) targetMeta.videoViews = parsed;
           }
           const pViewCandidates = [obj.post_view_count, obj.seen_by_count, obj.impression_count];
