@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>Facebook Post Report Pro — Scanner</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      width: 360px;
+      margin: 0;
+      padding: 14px;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #020617;
+      color: #e2e8f0;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #1e293b;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14px;
+      color: #f8fafc;
+    }
+    .badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .card {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    button {
+      flex: 1;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.92; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, #1877f2, #0ea5e9);
+      color: #fff;
+    }
+    .btn-secondary {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .m-box {
+      background: #020617;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 6px;
+      text-align: center;
+    }
+    .m-lbl { font-size: 10px; color: #94a3b8; }
+    .m-val { font-size: 13px; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+    .status { font-size: 11px; color: #94a3b8; margin-top: 6px; }
+    .warn {
+      font-size: 11px;
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      border-radius: 8px;
+      padding: 8px 10px;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">📘 FB Report Scanner</div>
+    <span class="badge">v2.3.0 Deep Comment</span>
+  </div>
+
+  <div class="card">
+    Extension đang chạy nền để kết nối trực tiếp với <strong>Facebook Post Report Pro</strong> (trên GitHub Pages, localhost hoặc file nội bộ).
+  </div>
+
+  <div class="btn-row">
+    <button id="btnScanActive" class="btn-primary">🔍 Quét bài FB đang mở</button>
+    <button id="btnCopyJson" class="btn-secondary" disabled>📋 Copy JSON</button>
+  </div>
+
+  <div id="resultBox" class="card" style="display:none;">
+    <div id="resMeta" style="font-weight:600; color:#38bdf8; margin-bottom:4px;"></div>
+    <div class="metrics">
+      <div class="m-box"><div class="m-lbl">Reactions</div><div id="vReact" class="m-val">0</div></div>
+      <div class="m-box"><div class="m-lbl">Comments</div><div id="vCmt" class="m-val">0</div></div>
+      <div class="m-box"><div class="m-lbl">Shares</div><div id="vShare" class="m-val">0</div></div>
+      <div class="m-box"><div class="m-lbl">View Post</div><div id="vPost" class="m-val">0</div></div>
+      <div class="m-box"><div class="m-lbl">View Video</div><div id="vVideo" class="m-val">0</div></div>
+      <div class="m-box"><div class="m-lbl">Loại bài</div><div id="vType" class="m-val">—</div></div>
+    </div>
+    <div id="resStatus" class="status"></div>
+  </div>
+
+  <div class="warn">
+    💡 Nếu bạn mở file <code>index.html</code> trực tiếp từ ổ đĩa (<code>file:///...</code>), hãy vào <code>chrome://extensions</code> → <strong>Details</strong> → bật <strong>Allow access to file URLs</strong>.
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
