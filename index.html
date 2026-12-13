@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>📘 Facebook Post Report Pro (v2.3.0 Final Edition) — Thienvo Data Analyst</title>
+  <title>📘 Facebook Post Report Pro (v2.3.1 Final Edition) — Thienvo Data Analyst</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
@@ -62,7 +62,7 @@
               📘 Facebook Post Report Pro
             </h1>
             <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-              v2.3.0 Final Edition
+              v2.3.1 Final Edition
             </span>
           </div>
           <p class="text-[11px] sm:text-xs text-slate-400">
@@ -1046,7 +1046,7 @@
         </div>
       </div>
       <div class="flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-slate-800">
-        <a href="./facebook-report-extension-v2.3.0.zip" download="facebook-report-extension-v2.3.0.zip" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white inline-flex items-center gap-1.5">⬇️ Tải gói Extension v2.3.0 (.ZIP)</a>
+        <a href="./facebook-report-extension-v2.3.1.zip" download="facebook-report-extension-v2.3.1.zip" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white inline-flex items-center gap-1.5">⬇️ Tải gói Extension v2.3.1 (.ZIP)</a>
         <div class="flex gap-2">
           <button onclick="pingExtension(true)" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white">🔄 Kiểm tra kết nối ngay</button>
           <button onclick="closeExtensionModal()" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200">Đóng</button>
@@ -1836,8 +1836,9 @@
         if (res.debug) {
           const ids = res.debug.targetIds || {};
           const idTag = (ids.numericIds && ids.numericIds[0]) || (ids.pfbids && ids.pfbids[0]) || 'none';
+          const pubInfo = res.debug.publicViewsInfo ? ` | PubViews=${JSON.stringify(res.debug.publicViewsInfo)}` : '';
           appendLiveLog(
-            `   ↳ Nguồn trích xuất: ${res.debug.tierUsed} | MatchedJSON=${res.debug.tier1Matched} | ID=${idTag} | T1=${JSON.stringify(res.debug.tier1Metrics || {})} | T2=${JSON.stringify(res.debug.tier2Metrics || {})}`,
+            `   ↳ Nguồn trích xuất: ${res.debug.tierUsed} | MatchedJSON=${res.debug.tier1Matched} | ID=${idTag} | T1=${JSON.stringify(res.debug.tier1Metrics || {})} | T2=${JSON.stringify(res.debug.tier2Metrics || {})}${pubInfo}`,
             'info'
           );
         }
@@ -1912,7 +1913,7 @@
           item.index = postsData.length + 1;
           postsData.push(item);
           okCount++;
-          appendLiveLog(`✅ Thành công #${i + 1}: ${item.pageName} | React ${fmtNum(item.reactions)} | Cmt ${fmtNum(item.comments)} | Share ${fmtNum(item.shares)}`, 'ok');
+          appendLiveLog(`✅ Thành công #${i + 1}: ${item.pageName} | React ${fmtNum(item.reactions)} | Cmt ${fmtNum(item.comments)} | Share ${fmtNum(item.shares)} | ViewVid ${fmtNum(item.viewVideo)}`, 'ok');
         } else if (!stopScanRequested) {
           errCount++;
           postsData.push(normalizePostItem({
@@ -3819,7 +3820,7 @@
 
       if (activeEngine === 'extension' && !extConnected) {
         openExtensionModal();
-        return showToast('Cần cài Chrome Extension v2.3.0 để quét bình luận miễn phí!', true);
+        return showToast('Cần cài Chrome Extension v2.3.1 để quét bình luận miễn phí!', true);
       }
 
       if (!appendMode) commentsData = [];
