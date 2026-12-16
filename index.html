@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>📘 Facebook Post Report Pro (v2.3.1 Final Edition) — Thienvo Data Analyst</title>
+  <title>📘 Facebook Post Report Pro (v2.6.3 Final) — Thienvo Data Analyst</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
@@ -62,7 +62,7 @@
               📘 Facebook Post Report Pro
             </h1>
             <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-              v2.3.1 Final Edition
+              v2.6.3 Final Edition
             </span>
           </div>
           <p class="text-[11px] sm:text-xs text-slate-400">
@@ -88,6 +88,10 @@
           <span>💬 Bình Luận</span>
           <span id="badgeCommentCount" class="font-mono-num px-1.5 py-0.2 rounded-full bg-slate-800 text-amber-300 text-[11px]">0</span>
         </button>
+        <button id="navTab-fanpage" onclick="switchMainTab('fanpage')" class="px-3 py-1.5 rounded-lg border border-slate-700/80 bg-slate-900/70 text-xs font-semibold text-slate-300 hover:border-slate-600 transition flex items-center gap-1.5">
+          <span>🏆 Fanpage Analytics</span>
+          <span id="badgeFanpageCount" class="font-mono-num px-1.5 py-0.2 rounded-full bg-slate-800 text-fuchsia-300 text-[11px]">0</span>
+        </button>
       </nav>
 
       <!-- EXTENSION BADGE & COPYRIGHT -->
@@ -106,7 +110,7 @@
   <main class="max-w-[1640px] mx-auto px-4 py-5 space-y-5">
 
     <!-- TOP 7 KPI SUMMARY CARDS -->
-    <section aria-label="Tổng quan chỉ số" class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3">
+    <section id="globalPostKpiSection" aria-label="Tổng quan chỉ số" class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3">
       <!-- 1. Reactions -->
       <div class="glass-card rounded-xl p-3.5 border-l-4 border-l-blue-500">
         <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
@@ -207,7 +211,7 @@
     </section>
 
     <!-- SCAN ENGINE & BATCH INPUT PANEL -->
-    <section class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+    <section id="globalPostScanSection" class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
@@ -949,6 +953,495 @@
         </div>
       </div>
     </section>
+
+    <!-- ==================== TAB 5: FANPAGE ANALYTICS (FANPAGE KARMA STYLE) ==================== -->
+    <section id="subView-fanpage" class="hidden space-y-5">
+      <!-- 1. Control & Scan Bar -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+              <span>🏆 Fanpage Analytics &amp; Creative Intelligence</span>
+              <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/30">Fanpage Karma Style</span>
+            </h2>
+            <p class="text-[11px] text-slate-400">Quét 10–200 bài viết gần nhất (hoặc 1–12 tháng) của 1 Fanpage công khai • Hỗ trợ nhập CSV từ Meta Business Suite • Phân tích Creative, Video Views, Chủ đề, Độ dài Caption, Timeline Air bài &amp; Đề xuất 30 ngày.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="fpBusinessCsvInput" type="file" accept=".csv" class="hidden" onchange="importFanpageBusinessSuiteCSV(event)" />
+            <button onclick="document.getElementById('fpBusinessCsvInput').click()" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition" title="Nhập trực tiếp file CSV xuất từ Meta Business Suite (hỗ trợ cả tiếng Việt & tiếng Anh)">
+              📥 Nhập CSV Business Suite
+            </button>
+            <button onclick="loadDemoFanpage()" class="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-semibold transition">
+              🎯 Tải Fanpage Demo (30 Bài)
+            </button>
+            <button onclick="importFanpageFromTab1()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition">
+              📋 Lấy bài 1 Page từ Tab 1
+            </button>
+            <button onclick="pushFanpageToTab1()" class="px-3 py-1.5 rounded-lg bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/40 text-sky-300 text-xs font-semibold transition">
+              📤 Đẩy sang Tab 1
+            </button>
+            <button onclick="clearFanpageData()" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold transition">
+              🗑️ Xoá dữ liệu
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
+          <div class="lg:col-span-4">
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Link Fanpage Facebook công khai</label>
+            <input id="fanpageUrlInput" type="text" placeholder="https://www.facebook.com/Theanh28 hoặc https://www.facebook.com/tenpage" class="w-full bg-slate-950 border border-slate-700 focus:border-fuchsia-500 rounded-xl px-3.5 py-2 text-xs font-mono-num text-slate-100 outline-none" />
+          </div>
+          <div class="lg:col-span-2">
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Số bài tối đa</label>
+            <select id="fanpageMaxPostsSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 outline-none">
+              <option value="10">10 bài gần nhất</option>
+              <option value="20">20 bài gần nhất</option>
+              <option value="30" selected>30 bài gần nhất</option>
+              <option value="50">50 bài gần nhất</option>
+              <option value="100">100 bài gần nhất</option>
+              <option value="200">200 bài gần nhất</option>
+            </select>
+          </div>
+          <div class="lg:col-span-2">
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Air theo tháng gần nhất</label>
+            <select id="fanpageMonthsSelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 outline-none">
+              <option value="0" selected>Không giới hạn tháng</option>
+              <option value="1">1 tháng gần nhất</option>
+              <option value="2">2 tháng gần nhất</option>
+              <option value="3">3 tháng gần nhất</option>
+              <option value="4">4 tháng gần nhất</option>
+              <option value="5">5 tháng gần nhất</option>
+              <option value="6">6 tháng gần nhất</option>
+              <option value="7">7 tháng gần nhất</option>
+              <option value="8">8 tháng gần nhất</option>
+              <option value="9">9 tháng gần nhất</option>
+              <option value="10">10 tháng gần nhất</option>
+              <option value="11">11 tháng gần nhất</option>
+              <option value="12">12 tháng gần nhất</option>
+            </select>
+          </div>
+          <div class="lg:col-span-4 flex flex-wrap items-center justify-between gap-2">
+            <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer" title="Mở tab Facebook khi cuộn giúp Facebook tải đầy đủ feed và không bị throttle">
+              <input id="fanpageFocusTabChk" type="checkbox" checked class="rounded bg-slate-950 border-slate-600" />
+              <span>Tạm mở tab FB khi quét</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <button id="btnStartFanpageScan" onclick="startFanpageScan()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-sky-600 hover:from-fuchsia-500 hover:to-sky-500 text-xs font-bold text-white shadow-lg transition">
+                🚀 Quét &amp; Phân Tích Fanpage
+              </button>
+              <button id="btnStopFanpageScan" onclick="requestStopFanpageScan()" class="hidden px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white">
+                ⏹ Dừng
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Progress -->
+        <div id="fanpageProgressWrap" class="hidden space-y-1.5 pt-1">
+          <div class="flex items-center justify-between text-xs">
+            <span id="fanpageProgressText" class="text-fuchsia-300 font-semibold">Đang khởi tạo quét Fanpage...</span>
+            <span id="fanpageProgressCounter" class="font-mono-num text-slate-400">0/30</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-900 overflow-hidden border border-slate-800">
+            <div id="fanpageProgressBar" class="h-full bg-gradient-to-r from-fuchsia-500 via-sky-500 to-emerald-400 transition-all duration-300" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Fanpage Profile Summary Banner -->
+      <div id="fpProfileBanner" class="hidden glass-card rounded-2xl p-4 border border-fuchsia-500/30 bg-gradient-to-r from-slate-900/95 via-slate-900/90 to-fuchsia-950/30">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-fuchsia-600 to-sky-600 flex items-center justify-center text-white font-extrabold text-lg shadow-lg">
+              <span id="fpAvatarInitial">FP</span>
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 id="fpBannerName" class="text-base sm:text-lg font-extrabold text-white">—</h3>
+                <span id="fpBannerGrade" class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">A</span>
+                <span id="fpBannerFollowers" class="hidden px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30"></span>
+              </div>
+              <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-400 mt-0.5">
+                <a id="fpBannerUrl" href="#" target="_blank" rel="noopener" class="text-sky-400 hover:underline truncate max-w-[340px]">—</a>
+                <span id="fpBannerDateRange">📅 —</span>
+                <span id="fpBannerPostCount">📝 0 bài viết</span>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-4">
+            <div class="text-right">
+              <div class="text-[11px] text-slate-400">Fanpage Health Score</div>
+              <div class="flex items-baseline justify-end gap-1">
+                <span id="fpBannerScore" class="font-mono-num text-2xl font-extrabold text-fuchsia-300">0</span>
+                <span class="text-xs text-slate-500">/100</span>
+              </div>
+            </div>
+            <div class="h-10 w-px bg-slate-800"></div>
+            <div class="text-right">
+              <div class="text-[11px] text-slate-400">Xu hướng kỳ này</div>
+              <div id="fpBannerTrend" class="font-mono-num text-sm font-bold text-emerald-300">—</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 7 Aggregated Fanpage KPI Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3">
+        <div class="glass-card rounded-xl p-3.5 border-l-4 border-l-blue-500">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+            <span class="font-semibold">Tổng Reactions 👍❤️</span>
+            <span id="fpKpiReactPct" class="font-mono-num text-[11px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300">0% TT</span>
+          </div>
+          <div id="fpKpiReactTotal" class="font-mono-num text-xl font-extrabold text-white">0</div>
+          <div class="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 font-mono-num">
+            <span id="fpKpiReactAvg">TB: 0</span>
+            <span id="fpKpiReactMax">Max: 0</span>
+          </div>
+          <div id="fpKpiReactMix" class="mt-1 text-[10px] text-slate-400 truncate">👍 0 • ❤️ 0 • 😆 0</div>
+        </div>
+
+        <div class="glass-card rounded-xl p-3.5 border-l-4 border-l-cyan-400">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+            <span class="font-semibold">Tổng Comments 💬</span>
+            <span id="fpKpiCmtPct" class="font-mono-num text-[11px] px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300">0% TT</span>
+          </div>
+          <div id="fpKpiCmtTotal" class="font-mono-num text-xl font-extrabold text-white">0</div>
+          <div class="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 font-mono-num">
+            <span id="fpKpiCmtAvg">TB: 0</span>
+            <span id="fpKpiCmtMax">Max: 0</span>
+          </div>
+          <div id="fpKpiCmtRatio" class="mt-1 text-[10px] text-slate-400">Cmt/React: 0%</div>
+        </div>
+
+        <div class="glass-card rounded-xl p-3.5 border-l-4 border-l-emerald-400">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+            <span class="font-semibold">Tổng Shares ↗️</span>
+            <span id="fpKpiSharePct" class="font-mono-num text-[11px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">0% TT</span>
+          </div>
+          <div id="fpKpiShareTotal" class="font-mono-num text-xl font-extrabold text-white">0</div>
+          <div class="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 font-mono-num">
+            <span id="fpKpiShareAvg">TB: 0</span>
+            <span id="fpKpiShareMax">Max: 0</span>
+          </div>
+          <div id="fpKpiShareRatio" class="mt-1 text-[10px] text-slate-400">Share/React: 0%</div>
+        </div>
+
+        <div class="glass-card rounded-xl p-3.5 border-l-4 border-l-amber-400">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+            <span class="font-semibold">View Video 🎬</span>
+            <span id="fpKpiVideoBadge" class="font-mono-num text-[11px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">0 video</span>
+          </div>
+          <div id="fpKpiVideoTotal" class="font-mono-num text-xl font-extrabold text-white">0</div>
+          <div class="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 font-mono-num">
+            <span id="fpKpiVideoAvg">TB: 0</span>
+            <span id="fpKpiVideoMax">Max: 0</span>
+          </div>
+          <div class="mt-1 text-[10px] text-slate-400">Video Watch &amp; Reels</div>
+        </div>
+
+        <div class="glass-card rounded-xl p-3.5 border-l-4 border-l-rose-500">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+            <span class="font-semibold">Tổng Tương Tác 🔥</span>
+            <span id="fpKpiPostBadge" class="font-mono-num text-[11px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300">0 bài</span>
+          </div>
+          <div id="fpKpiEngageTotal" class="font-mono-num text-xl font-extrabold text-white">0</div>
+          <div class="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 font-mono-num">
+            <span id="fpKpiEngageAvg">TB: 0</span>
+            <span id="fpKpiEngageMed">Median: 0</span>
+          </div>
+          <div class="mt-1 text-[10px] text-slate-400">React + Comment + Share</div>
+        </div>
+
+        <div class="glass-card rounded-xl p-3.5 border-l-4 border-l-violet-500">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+            <span class="font-semibold">Tần Suất Air 📅</span>
+            <span id="fpKpiCadenceBadge" class="font-mono-num text-[11px] px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-300">—</span>
+          </div>
+          <div id="fpKpiPostsPerWeek" class="font-mono-num text-xl font-extrabold text-white">0</div>
+          <div class="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 font-mono-num">
+            <span id="fpKpiPostsPerDay">0 bài/ngày</span>
+            <span id="fpKpiPeakDay">—</span>
+          </div>
+          <div class="mt-1 text-[10px] text-slate-400">Bài / tuần &amp; Ngày đỉnh</div>
+        </div>
+
+        <div class="glass-card rounded-xl p-3.5 border-l-4 border-l-fuchsia-500">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+            <span class="font-semibold">Creative Top 🏆</span>
+            <span id="fpKpiScoreBadge" class="font-mono-num text-[11px] px-1.5 py-0.5 rounded bg-fuchsia-500/15 text-fuchsia-300">0/100</span>
+          </div>
+          <div id="fpKpiTopCreative" class="text-base font-extrabold text-white truncate mt-0.5">—</div>
+          <div id="fpKpiTopCreativeSub" class="mt-1.5 text-[11px] text-emerald-300 font-mono-num truncate">TB: 0 engage/bài</div>
+          <div id="fpKpiTopHourSub" class="mt-1 text-[10px] text-slate-400 truncate">Giờ vàng: —</div>
+        </div>
+      </div>
+
+      <!-- 4. Creative Format Breakdown (Photo / Multi-Photo / Video-Reels / Link / Status) -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-white">🎨 Phân Tích Định Dạng Creative (Photo • Multi-Photo • Video/Reels • Link • Status)</h3>
+            <p class="text-[11px] text-slate-400">So sánh tỷ trọng sản xuất và hiệu quả tương tác trung bình của từng loại Creative trên Fanpage.</p>
+          </div>
+          <div id="fpCreativeQuickPills" class="flex flex-wrap items-center gap-1.5 text-[11px]"></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-5 bg-slate-950/60 border border-slate-800 rounded-xl p-3.5">
+            <div class="text-xs font-semibold text-slate-300 mb-2">Tỷ Trọng Sản Xuất Creative</div>
+            <div class="h-60"><canvas id="chartFpCreativeMix"></canvas></div>
+          </div>
+          <div class="lg:col-span-7 bg-slate-950/60 border border-slate-800 rounded-xl p-3.5">
+            <div class="text-xs font-semibold text-slate-300 mb-2">Hiệu Quả Trung Bình Theo Creative (TB Tương Tác &amp; TB Shares)</div>
+            <div class="h-60"><canvas id="chartFpCreativePerf"></canvas></div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-800 scrollbar-thin">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-900/95 text-slate-300 border-b border-slate-700">
+              <tr>
+                <th class="p-2.5">Định Dạng Creative</th>
+                <th class="p-2.5 text-right">Số Bài</th>
+                <th class="p-2.5 text-right">Tỷ Trọng</th>
+                <th class="p-2.5 text-right">TB React</th>
+                <th class="p-2.5 text-right">TB Cmt</th>
+                <th class="p-2.5 text-right">TB Share</th>
+                <th class="p-2.5 text-right">TB Tương Tác</th>
+                <th class="p-2.5 text-right">TB View Video</th>
+                <th class="p-2.5 text-right">Share/React</th>
+                <th class="p-2.5 text-right">So Với TB Page</th>
+                <th class="p-2.5">Đánh Giá</th>
+              </tr>
+            </thead>
+            <tbody id="fpCreativeTableBody" class="divide-y divide-slate-800/80 bg-slate-950/60">
+              <tr><td colspan="11" class="p-6 text-center text-slate-500">Chưa có dữ liệu Fanpage. Hãy nhập link Fanpage hoặc bấm <strong>🎯 Tải Fanpage Demo (30 Bài)</strong>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 5. Content Pillar / Creative Topic Intelligence (Charts + Detailed Evaluation Table) -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-white">🧠 Biểu Đồ &amp; Bảng Đánh Giá Chủ Đề Bài Viết (Content Pillars)</h3>
+            <p class="text-[11px] text-slate-400">Phân bổ tỷ trọng và xếp hạng hiệu quả tương tác theo từng nhóm chủ đề nội dung — dễ dàng nhận diện tuyến bài chủ lực vs tuyến bài yếu.</p>
+          </div>
+          <div id="fpPillarSummaryBadge" class="text-[11px] font-semibold text-emerald-300"></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-5 bg-slate-950/60 border border-slate-800 rounded-xl p-3.5">
+            <div class="text-xs font-semibold text-slate-300 mb-2">Tỷ Trọng Chủ Đề Nội Dung (% Số Bài)</div>
+            <div class="h-64"><canvas id="chartFpPillarMix"></canvas></div>
+          </div>
+          <div class="lg:col-span-7 bg-slate-950/60 border border-slate-800 rounded-xl p-3.5">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-300">Hiệu Quả Trung Bình Theo Chủ Đề (TB Tương Tác / Bài)</span>
+              <span class="text-[10px] text-slate-400">🟢 Cao (+15%) • 🔵 Ổn định • 🔴 Thấp (-15%)</span>
+            </div>
+            <div class="h-64"><canvas id="chartFpPillarPerf"></canvas></div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-800 scrollbar-thin">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-900/95 text-slate-300 border-b border-slate-700">
+              <tr>
+                <th class="p-2.5">Nhóm Chủ Đề (Content Pillar)</th>
+                <th class="p-2.5 text-right">Số Bài</th>
+                <th class="p-2.5 text-right">Tỷ Trọng</th>
+                <th class="p-2.5 text-right">TB React</th>
+                <th class="p-2.5 text-right">TB Cmt</th>
+                <th class="p-2.5 text-right">TB Share</th>
+                <th class="p-2.5 text-right">TB Tương Tác</th>
+                <th class="p-2.5 text-right">Chênh Lệch vs TB</th>
+                <th class="p-2.5">Đánh Giá &amp; Gợi Ý</th>
+              </tr>
+            </thead>
+            <tbody id="fpPillarTableBody" class="divide-y divide-slate-800/80 bg-slate-950/60">
+              <tr><td colspan="9" class="p-5 text-center text-slate-500">Chưa có dữ liệu phân loại chủ đề.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div id="fpTopicKeywordsStrip" class="pt-1 space-y-1.5">
+          <div class="text-[11px] font-semibold text-slate-400">🔑 Từ khoá / Chủ đề cụ thể nổi bật trên Fanpage (xanh = cao hơn TB Page • đỏ = thấp hơn TB Page):</div>
+          <div id="fpTopicKeywordsList" class="flex flex-wrap gap-1.5 text-[11px] text-slate-500">Chưa có dữ liệu.</div>
+        </div>
+      </div>
+
+      <!-- 5B. Caption Length Chart & CTA Impact -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <div class="xl:col-span-7 glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-white">📊 Biểu Đồ Hiệu Quả Theo Độ Dài Caption</h3>
+            <p class="text-[11px] text-slate-400">So sánh số lượng bài viết và tương tác trung bình theo 4 mức độ dài nội dung chữ.</p>
+          </div>
+          <div class="h-64 bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+            <canvas id="chartFpCaptionLen"></canvas>
+          </div>
+        </div>
+
+        <div class="xl:col-span-5 glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-white">✍️ Chi Tiết Độ Dài Caption &amp; Tác Động CTA</h3>
+            <p class="text-[11px] text-slate-400">Đo lường hiệu quả theo độ dài chữ và lời kêu gọi hành động (Hỏi đáp / Comment / Tag / Share).</p>
+          </div>
+          <div id="fpCaptionCtaCards" class="space-y-2.5 text-xs">
+            <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-500 text-center">Chưa có dữ liệu.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6. Timeline Air Bài Hiệu Quả (Trend + Day×Slot Heatmap + Golden Hours + Hashtags) -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-white">📅 Timeline Air Bài Hiệu Quả &amp; Ma Trận Khung Giờ Vàng</h3>
+            <p class="text-[11px] text-slate-400">Theo dõi biến động tương tác theo thời gian (Cũ → Mới) và ma trận Ngày trong tuần × Khung giờ đăng hiệu quả nhất.</p>
+          </div>
+          <span id="fpTimelineSummaryPill" class="px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-[11px] text-sky-300 font-semibold">—</span>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <div class="xl:col-span-7 bg-slate-950/60 border border-slate-800 rounded-xl p-3.5">
+            <div class="text-xs font-semibold text-slate-300 mb-2">Biểu Đồ Xu Hướng Tương Tác Theo Thời Gian Air Bài (Cũ → Mới)</div>
+            <div class="h-64"><canvas id="chartFpTrendLine"></canvas></div>
+          </div>
+          <div class="xl:col-span-5 bg-slate-950/60 border border-slate-800 rounded-xl p-3.5">
+            <div class="text-xs font-semibold text-slate-300 mb-2">Khung Giờ Vàng (00:00 – 23:00 • TB Tương Tác)</div>
+            <div class="h-64"><canvas id="chartFpHoursBar"></canvas></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <!-- Day x Slot Heatmap -->
+          <div class="xl:col-span-7 bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-300">🔥 Heatmap Ngày Trong Tuần × Khung Giờ Đăng (TB Tương Tác)</span>
+              <span class="text-[10px] text-slate-400">Màu càng sáng = Tương tác TB càng cao</span>
+            </div>
+            <div id="fpHeatmapContainer" class="overflow-x-auto scrollbar-thin">
+              <div class="p-6 text-center text-xs text-slate-500">Chưa có dữ liệu thời gian đăng bài.</div>
+            </div>
+          </div>
+
+          <!-- Hashtag Performance -->
+          <div class="xl:col-span-5 bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-300">🏷️ Hiệu Quả #Hashtag Trên Fanpage</span>
+              <span id="fpHashtagLiftBadge" class="text-[11px] font-mono-num text-amber-300">—</span>
+            </div>
+            <div class="overflow-y-auto max-h-60 rounded-lg border border-slate-800 scrollbar-thin">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-slate-900 text-slate-300 sticky top-0">
+                  <tr>
+                    <th class="p-2">#Hashtag</th>
+                    <th class="p-2 text-right">Số bài</th>
+                    <th class="p-2 text-right">TB Tương Tác</th>
+                    <th class="p-2 text-right">TB Share</th>
+                  </tr>
+                </thead>
+                <tbody id="fpHashtagTableBody" class="divide-y divide-slate-800/80">
+                  <tr><td colspan="4" class="p-4 text-center text-slate-500">Chưa có #hashtag.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 7. Top 5 Winners vs Top 5 Underperformers -->
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <div class="glass-card rounded-2xl p-4 space-y-3 border border-emerald-500/25">
+          <h3 class="text-sm font-bold text-emerald-300">🚀 Top 5 Bài Viết Bùng Nổ Nhất (Winners)</h3>
+          <div id="fpWinnersList" class="space-y-2 text-xs">
+            <div class="p-4 text-center text-slate-500">Chưa có dữ liệu.</div>
+          </div>
+        </div>
+        <div class="glass-card rounded-2xl p-4 space-y-3 border border-rose-500/25">
+          <h3 class="text-sm font-bold text-rose-300">📉 Top 5 Bài Viết Tương Tác Thấp Nhất (Cần Tối Ưu)</h3>
+          <div id="fpLosersList" class="space-y-2 text-xs">
+            <div class="p-4 text-center text-slate-500">Chưa có dữ liệu.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 8. Executive Audit Report & Growth Proposal -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-white">📋 Báo Cáo Đánh Giá Fanpage &amp; Đề Xuất Phát Triển 30 Ngày (AI &amp; Rule-Based)</h3>
+            <p class="text-[11px] text-slate-400">Tổng hợp nhận xét hiệu suất Creative, Chủ đề, Timeline Air bài, #Hashtag và kế hoạch hành động cụ thể. Tự động đính kèm khi xuất Excel.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button onclick="generateFanpageAuditReport()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200">🔄 Tự động phân tích lại</button>
+            <button onclick="copyGeminiPrompt('fanpage')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-sky-300">📋 Copy Prompt Gemini</button>
+            <button onclick="runGeminiDeepAnalysis('fanpage')" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-fuchsia-600 to-violet-600 hover:from-fuchsia-500 hover:to-violet-500 text-xs font-bold text-white">✨ Phân Tích Sâu AI</button>
+            <button onclick="copyBoxText('fanpageAuditReportBox')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200">📋 Copy Báo Cáo</button>
+            <button onclick="exportFanpageXLS()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-xs font-semibold text-emerald-300">📊 Xuất Excel (.XLS)</button>
+            <button onclick="exportFanpageCSV()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200">📥 .CSV</button>
+            <button onclick="exportFanpageJSON()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200">💾 .JSON</button>
+          </div>
+        </div>
+        <textarea id="fanpageAuditReportBox" rows="11" placeholder="Báo cáo đánh giá Fanpage & đề xuất phát triển sẽ tự động hiển thị sau khi quét hoặc tải dữ liệu Demo..." class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-fuchsia-500 p-3.5 text-xs text-slate-200 leading-relaxed outline-none"></textarea>
+      </div>
+
+      <!-- 9. Full Scanned Posts Table -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm sm:text-base font-bold text-white">📑 Danh Sách Toàn Bộ Bài Viết Đã Quét Trên Fanpage</h3>
+          <span id="fpTableFilterSummary" class="text-xs text-slate-400 font-mono-num">Hiển thị 0/0 bài</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="fpFilterCreative" onchange="renderFanpagePostsTable()" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+            <option value="all">Tất cả Creative</option>
+            <option value="photo">🖼️ Photo (Ảnh đơn)</option>
+            <option value="multi_photo">🗂️ Multi-Photo (Album)</option>
+            <option value="video">🎬 Video / Reels</option>
+            <option value="link">🔗 Link / Chia sẻ</option>
+            <option value="status">📝 Status / Chữ</option>
+          </select>
+          <select id="fpFilterPillar" onchange="renderFanpagePostsTable()" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+            <option value="all">Tất cả Chủ đề</option>
+          </select>
+          <select id="fpSortSelect" onchange="renderFanpagePostsTable()" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+            <option value="newest">🕒 Mới nhất → Cũ nhất</option>
+            <option value="engage_desc">🔥 Tương tác cao nhất</option>
+            <option value="share_desc">↗️ Share cao nhất</option>
+            <option value="view_desc">🎬 View Video cao nhất</option>
+            <option value="engage_asc">📉 Tương tác thấp nhất</option>
+          </select>
+          <input id="fpFilterKeyword" type="text" oninput="renderFanpagePostsTable()" placeholder="Tìm theo caption, #hashtag..." class="flex-1 min-w-[200px] bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-fuchsia-500" />
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-800 scrollbar-thin">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-900/95 text-slate-300 border-b border-slate-700">
+              <tr>
+                <th class="p-2.5">#</th>
+                <th class="p-2.5">Creative</th>
+                <th class="p-2.5">Chủ Đề</th>
+                <th class="p-2.5 min-w-[260px]">Caption / Nội Dung</th>
+                <th class="p-2.5">Ngày Air</th>
+                <th class="p-2.5 text-right">React</th>
+                <th class="p-2.5 text-right">Cmt</th>
+                <th class="p-2.5 text-right">Share</th>
+                <th class="p-2.5 text-right">Tương Tác</th>
+                <th class="p-2.5 text-right">View Video</th>
+                <th class="p-2.5 text-center">Thao Tác</th>
+              </tr>
+            </thead>
+            <tbody id="fpPostsTableBody" class="divide-y divide-slate-800/80 bg-slate-950/60">
+              <tr><td colspan="11" class="p-8 text-center text-slate-500">Chưa có bài viết Fanpage nào.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- ==================== ROW EDIT MODAL ==================== -->
@@ -1046,7 +1539,7 @@
         </div>
       </div>
       <div class="flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-slate-800">
-        <a href="./facebook-report-extension-v2.3.1.zip" download="facebook-report-extension-v2.3.1.zip" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white inline-flex items-center gap-1.5">⬇️ Tải gói Extension v2.3.1 (.ZIP)</a>
+        <a href="./facebook-report-extension-v2.6.3.zip" download="facebook-report-extension-v2.6.3.zip" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white inline-flex items-center gap-1.5">⬇️ Tải gói Extension v2.6.3 (.ZIP)</a>
         <div class="flex gap-2">
           <button onclick="pingExtension(true)" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white">🔄 Kiểm tra kết nối ngay</button>
           <button onclick="closeExtensionModal()" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200">Đóng</button>
@@ -1105,6 +1598,7 @@
     const STORAGE_KEYS = {
       POSTS: 'fb_report_posts_v1',
       COMMENTS: 'fb_report_comments_v1',
+      FANPAGE: 'fb_report_fanpage_v1',
       ENGINE: 'fb_report_engine_v1',
       CONFIG: 'fb_report_config_v1',
       GEMINI_KEY: 'fb_report_gemini_key_v1'
@@ -1112,6 +1606,9 @@
 
     let postsData = [];
     let commentsData = [];
+    let fanpageData = { pageInfo: null, posts: [] };
+    let isScanningFanpage = false;
+    let stopFanpageScanRequested = false;
     let currentTab = 'posts';
     let activeEngine = 'extension';
     let sortState = { key: 'index', dir: 'asc' };
@@ -1286,6 +1783,19 @@
       } catch (e) { /* ignore */ }
 
       try {
+        const savedFp = localStorage.getItem(STORAGE_KEYS.FANPAGE);
+        if (savedFp) {
+          const parsedFp = JSON.parse(savedFp);
+          if (parsedFp && Array.isArray(parsedFp.posts)) {
+            fanpageData = {
+              pageInfo: parsedFp.pageInfo || null,
+              posts: parsedFp.posts.map((p, i) => normalizeFanpagePost(p, i + 1))
+            };
+          }
+        }
+      } catch (e) { /* ignore */ }
+
+      try {
         const savedEngine = localStorage.getItem(STORAGE_KEYS.ENGINE);
         if (savedEngine) activeEngine = savedEngine;
       } catch (e) { /* ignore */ }
@@ -1427,7 +1937,7 @@
     // ==================== NAVIGATION & ENGINE TABS ====================
     function switchMainTab(tabName) {
       currentTab = tabName;
-      ['posts', 'pages', 'timing', 'comments'].forEach((t) => {
+      ['posts', 'pages', 'timing', 'comments', 'fanpage'].forEach((t) => {
         const view = document.getElementById('subView-' + t);
         const btn = document.getElementById('navTab-' + t);
         if (t === tabName) {
@@ -1438,9 +1948,16 @@
           btn.classList.remove('tab-active');
         }
       });
+      const showGlobalPostHeader = (tabName === 'posts' || tabName === 'pages' || tabName === 'timing');
+      const kpiSec = document.getElementById('globalPostKpiSection');
+      const scanSec = document.getElementById('globalPostScanSection');
+      if (kpiSec) kpiSec.classList.toggle('hidden', !showGlobalPostHeader);
+      if (scanSec) scanSec.classList.toggle('hidden', !showGlobalPostHeader);
+
       if (tabName === 'pages') renderPagesView();
       if (tabName === 'timing') renderTimingView();
       if (tabName === 'comments') renderCommentsView();
+      if (tabName === 'fanpage') renderFanpageView();
     }
 
     function selectScanEngine(engine, skipSave) {
@@ -1516,7 +2033,20 @@
         return;
       }
 
-      if ((msg.type === 'SCAN_RESULT' || msg.type === 'SCAN_COMMENTS_RESULT') && msg.requestId) {
+      if (msg.type === 'PAGE_SCAN_PROGRESS' && msg.payload) {
+        const p = msg.payload;
+        if (isScanningFanpage) {
+          const c = p.counts || {};
+          const pct = p.target > 0 ? Math.min(100, Math.round((p.collected / p.target) * 100)) : 0;
+          document.getElementById('fanpageProgressBar').style.width = pct + '%';
+          document.getElementById('fanpageProgressCounter').textContent = `${p.collected || 0}/${p.target || 0}`;
+          document.getElementById('fanpageProgressText').textContent =
+            `⏳ [${p.pageName || 'Fanpage'}] ${p.statusText || ''} • Photo: ${c.photo || 0} • Multi-Photo: ${c.multi_photo || 0} • Video/Reels: ${c.video || 0} • Link: ${c.link || 0}`;
+        }
+        return;
+      }
+
+      if ((msg.type === 'SCAN_RESULT' || msg.type === 'SCAN_COMMENTS_RESULT' || msg.type === 'SCAN_PAGE_POSTS_RESULT') && msg.requestId) {
         const pending = pendingExtRequests.get(msg.requestId);
         if (pending) {
           pendingExtRequests.delete(msg.requestId);
@@ -1525,6 +2055,31 @@
         }
       }
     });
+
+    function scanPagePostsViaExtension(url, waitMs, maxPosts, monthsBack, focusTab) {
+      return new Promise((resolve, reject) => {
+        const requestId = 'fp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+        const timer = setTimeout(() => {
+          pendingExtRequests.delete(requestId);
+          reject(new Error('Hết thời gian chờ Extension quét Fanpage (480s).'));
+        }, 480000);
+
+        pendingExtRequests.set(requestId, { resolve, reject, timer });
+        window.postMessage(
+          {
+            channel: 'FB_REPORT_EXT',
+            type: 'SCAN_PAGE_POSTS',
+            requestId,
+            url,
+            waitMs,
+            maxPosts,
+            monthsBack: Number(monthsBack) || 0,
+            focusTab
+          },
+          '*'
+        );
+      });
+    }
 
     function scanCommentsViaExtension(url, waitMs, maxComments, includeReplies, focusTab) {
       return new Promise((resolve, reject) => {
@@ -2829,6 +3384,27 @@
     }
 
     function buildGeminiPromptPayload(scope) {
+      if (scope === 'fanpage') {
+        const fp = fanpageData;
+        const sample = (fp.posts || []).slice(0, 50).map((p) => ({
+          creative: p.creativeType,
+          pillar: p.pillar,
+          date: formatDateVN(p.createdAt),
+          reactions: p.reactions,
+          comments: p.comments,
+          shares: p.shares,
+          viewVideo: p.viewVideo,
+          caption: (p.caption || '').slice(0, 160)
+        }));
+        const pageName = (fp.pageInfo && fp.pageInfo.name) || 'Fanpage Facebook';
+        return `Bạn là Chuyên gia Social Media Strategist & Fanpage Karma Auditor. Hãy phân tích chuyên sâu Fanpage "${pageName}" dựa trên ${fp.posts.length} bài viết gần nhất bằng tiếng Việt:\n` +
+          `1. Đánh giá sức khoẻ tương tác tổng thể & độ lan toả.\n` +
+          `2. So sánh hiệu quả từng định dạng Creative (Photo / Multi-Photo / Video-Reels / Link / Status).\n` +
+          `3. Chỉ ra Creative/Chủ đề (Content Pillar) nào đang có chỉ số CAO nhất và THẤP nhất.\n` +
+          `4. Phân tích Timeline Air bài, Khung giờ vàng & #Hashtag.\n` +
+          `5. Đề xuất kế hoạch phát triển Fanpage 30 ngày cụ thể (tỷ lệ Content Mix, lịch đăng, tối ưu hook/CTA).\n` +
+          `Dữ liệu JSON:\n${JSON.stringify(sample, null, 2)}`;
+      }
       if (scope === 'comments') {
         const sample = commentsData.slice(0, 80).map((c) => ({
           author: c.authorName,
@@ -2868,12 +3444,23 @@
       copyText(buildGeminiPromptPayload('comments'));
     }
 
+    function copyGeminiPrompt(scope) {
+      if (scope === 'fanpage') {
+        if (!fanpageData.posts.length) return showToast('Chưa có dữ liệu Fanpage để tạo Prompt!', true);
+        copyText(buildGeminiPromptPayload('fanpage'));
+        return;
+      }
+      copyPromptForGemini();
+    }
+
     async function runGeminiDeepAnalysis(scope) {
       if (scope === 'comments' && commentsData.length === 0) return showToast('Cần có dữ liệu bình luận trước khi chạy AI!', true);
-      if (scope !== 'comments' && postsData.length === 0) return showToast('Cần có dữ liệu bài viết trước khi chạy AI!', true);
+      if (scope === 'fanpage' && fanpageData.posts.length === 0) return showToast('Cần có dữ liệu Fanpage trước khi chạy AI!', true);
+      if (scope !== 'comments' && scope !== 'fanpage' && postsData.length === 0) return showToast('Cần có dữ liệu bài viết trước khi chạy AI!', true);
       const apiKey = document.getElementById('geminiCustomApiKey').value.trim();
       if (!apiKey) {
         if (scope === 'comments') generateCommentsInsights();
+        else if (scope === 'fanpage') generateFanpageAuditReport();
         else {
           generateAutoInsights();
           if (scope === 'pages') renderPagesView();
@@ -2906,6 +3493,7 @@
         if (scope === 'pages') document.getElementById('pagesCommentaryBox').value = aiText;
         else if (scope === 'timing') document.getElementById('timingCommentaryBox').value = aiText;
         else if (scope === 'comments') document.getElementById('commentsInsightBox').value = aiText;
+        else if (scope === 'fanpage') document.getElementById('fanpageAuditReportBox').value = aiText;
         else document.getElementById('executiveCommentaryBox').value = aiText;
 
         showToast('✨ Đã hoàn tất phân tích chuyên sâu bằng Gemini AI!');
@@ -3820,7 +4408,7 @@
 
       if (activeEngine === 'extension' && !extConnected) {
         openExtensionModal();
-        return showToast('Cần cài Chrome Extension v2.3.1 để quét bình luận miễn phí!', true);
+        return showToast('Cần cài Chrome Extension v2.6.3 để quét bình luận miễn phí!', true);
       }
 
       if (!appendMode) commentsData = [];
@@ -3885,8 +4473,12 @@
       const totalInfo = lastDebug && lastDebug.expectedTotal > 0 && lastDebug.expectedTotal !== collectedVal
         ? ` (Bài ghi ${fmtNum(lastDebug.expectedTotal)})`
         : '';
+      const filterInfo = lastDebug
+        ? (lastDebug.switchedFilter ? `Đã đổi (${lastDebug.filterStatus || 'ok'})` : `Mặc định (${lastDebug.filterStatus || 'none'})`)
+        : 'Mặc định';
+      const verTag = lastDebug && lastDebug.scraperVersion ? `v${lastDebug.scraperVersion} • ` : '';
       const dbgText = lastDebug
-        ? ` (Scope: ${lastDebug.scopeTag || 'main'} • Bộ lọc: ${lastDebug.switchedFilter ? 'Tất cả bình luận' : 'Mặc định'} • Đã thu ${fmtNum(collectedVal)}${totalInfo} • DOM/GQL: ${lastDebug.domCount || 0}/${lastDebug.graphqlCount || 0} • Vòng: ${lastDebug.rounds || 0} • Mở thêm: ${lastDebug.clickedMore || 0} • Reply: ${lastDebug.clickedReplies || 0}${reasonVi ? ' • Dừng: ' + reasonVi : ''})`
+        ? ` (${verTag}Scope: ${lastDebug.scopeTag || 'main'} • Bộ lọc: ${filterInfo} • Đã thu ${fmtNum(collectedVal)}${totalInfo} • DOM/GQL: ${lastDebug.domCount || 0}/${lastDebug.graphqlCount || 0} • Vòng: ${lastDebug.rounds || 0} • Mở thêm: ${lastDebug.clickedMore || 0} • Reply: ${lastDebug.clickedReplies || 0}${reasonVi ? ' • Dừng: ' + reasonVi : ''})`
         : '';
       document.getElementById('commentProgressText').textContent =
         totalAdded > 0
@@ -4117,12 +4709,1351 @@
       showToast('🎯 Đã tải 12 bình luận mẫu (đã xếp Cũ → Mới, gom Reply & kèm ảnh minh hoạ)!');
     }
 
+    // ==================== TAB 5: FANPAGE ANALYTICS ENGINE (FANPAGE KARMA STYLE) ====================
+    const FP_CREATIVE_META = {
+      photo: { label: '🖼️ Photo (Ảnh đơn)', short: 'Photo', color: '#38bdf8', badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
+      multi_photo: { label: '🗂️ Multi-Photo (Album)', short: 'Multi-Photo', color: '#a855f7', badgeClass: 'bg-purple-500/15 text-purple-300 border-purple-500/30' },
+      video: { label: '🎬 Video / Reels', short: 'Video/Reels', color: '#f59e0b', badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
+      link: { label: '🔗 Link / Chia sẻ', short: 'Link', color: '#10b981', badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
+      status: { label: '📝 Status / Chữ', short: 'Status', color: '#94a3b8', badgeClass: 'bg-slate-700/60 text-slate-300 border-slate-600' }
+    };
+
+    const FP_PILLAR_RULES = [
+      { id: 'minigame', label: '🎁 Minigame / Giveaway', terms: ['minigame', 'giveaway', 'giải ô chữ', 'rinh voucher', 'rinh quà', 'trúng thưởng', 'bốc thăm', 'dự đoán', 'nhận quà', 'tặng quà', 'sample 0đ', 'quà 0đ', 'thể lệ', 'quay số', 'săn quà'] },
+      { id: 'seasonal', label: '🎄 Mùa Lễ / Dịp Đặc Biệt', terms: ['giáng sinh', 'noel', 'christmas', 'tết', 'mùa xuân', 'xuân thêm', 'trung thu', '20/11', 'nhà giáo', 'thầy cô', '20/10', '8/3', 'halloween', 'valentine', 'quốc khánh', '30/4', 'đoàn viên', "men's day", "women's day", 'quốc tế đàn ông', 'phụ nữ việt nam'] },
+      { id: 'promo', label: '🏷️ Ưu Đãi / Bán Hàng', terms: ['giảm giá', 'giảm ngay', 'sale', 'khuyến mãi', 'ưu đãi', 'voucher', 'deal', 'mua ngay', 'đặt món', 'đặt mua', 'đặt hàng', 'inbox', 'giá chỉ', 'chỉ từ', 'chỉ còn', 'freeship', 'combo', 'shopee', 'tiktok shop', 'chốt đơn', 'mở bán'] },
+      { id: 'product', label: '🛍️ Sản Phẩm / USP', terms: ['phiên bản nâng cấp', 'thấm hút', 'khô thoáng', 'diện mạo mới', 'nguyên liệu tuyển chọn', 'hương vị', 'vị ngon', 'làn da bé', 'sản phẩm', 'món mới', 'gà giòn', 'mỳ ý', 'tã quần', 'hộp quà', 'bánh quy', 'trải nghiệm'] },
+      { id: 'event', label: '🎪 Sự Kiện / Activation / Recap', terms: ['recap', 'check-in', 'check in', 'concert', 'lớp học tiền sản', 'tọa đàm', 'hội nghị', 'hội thảo', 'workshop', 'gian hàng', 'khai trương', 'sự kiện', 'event', 'livestream', 'đồng hành cùng', 'lên đèn', 'ra mắt', 'diễn đàn', 'gala'] },
+      { id: 'corporate', label: '🏆 Thành Tựu / PR / Dự Án', terms: ['top 10', 'top 50', 'giải thưởng', 'vinh danh', 'chủ tịch', 'công trình', 'dự án', 'go global', 'ký kết', 'mou', 'hợp tác', 'quản trị', 'kỹ thuật', 'cất nóc', 'bàn giao', 'khởi công', 'báo cáo', 'quốc hội', 'apec', 'hạ tầng', 'nhà thầu', 'kỹ sư'] },
+      { id: 'csr', label: '🌱 CSR / Cộng Đồng / Văn Hoá', terms: ['esg', 'viết tiếp ước mơ', 'xây tết', 'xây nền ước mơ', 'cộng đồng', 'người lao động', 'công nhân', 'thiện nguyện', 'tri ân', 'tự hào', 'kỹ sư trẻ', 'young talent', 'tuyển dụng', 'văn hóa', 'đại gia đình', 'hành trình', 'màu áo', 'team building', 'teambuilding'] },
+      { id: 'edu', label: '💡 Kiến Thức / Review / Tips', terms: ['hướng dẫn', 'kiến thức', 'bác sĩ', 'mẹo', 'bí quyết', 'tips', 'review', 'đánh giá', 'so sánh', 'checklist', 'kinh nghiệm', 'cách làm', 'lưu lại', 'giải đáp', 'phân tích'] },
+      { id: 'entertainment', label: '😂 Giải Trí / Bắt Trend', terms: ['haha', 'cười', 'hài', 'troll', 'meme', 'trend', 'đu trend', 'bắt trend', 'cà khịa', 'đố vui', 'tag liền', 'rủ hội bạn', 'hội chị em', 'cạn lời', 'chị guột'] },
+      { id: 'page_update', label: '🔄 Cập Nhật Trang / Thông Báo', terms: ['đã cập nhật ảnh đại diện', 'đã cập nhật ảnh bìa', 'thông báo', 'tin vui từ', 'lịch phát sóng', 'chính thức'] }
+    ];
+
+    function classifyCreativeBucket(rawType, url) {
+      const t = String(rawType || '').toLowerCase().trim();
+      if (t === 'multi_photo' || t === 'album' || t.includes('nhiều ảnh')) return 'multi_photo';
+      if (t === 'video' || t === 'reels' || t === 'reel' || t.includes('thước phim')) return 'video';
+      if (t === 'photo' || t === 'image' || t === 'ảnh') return 'photo';
+      if (t === 'link' || t === 'share' || t.includes('liên kết')) return 'link';
+      if (t === 'status' || t === 'text' || t.includes('văn bản')) return 'status';
+      const u = String(url || '').toLowerCase();
+      if (u.includes('/reel/') || u.includes('/videos/') || u.includes('/watch')) return 'video';
+      if (u.includes('set=pcb.')) return 'multi_photo';
+      if (u.includes('/photo')) return 'photo';
+      return 'status';
+    }
+
+    function classifyContentPillar(caption) {
+      const raw = String(caption || '').trim();
+      if (!raw) return '📌 Nội Dung Khác';
+      const lower = raw.toLowerCase();
+      const headline = (raw.split(/\r?\n/)[0] || '').toLowerCase();
+
+      // Exact priority for page avatar/cover system posts
+      if (/đã cập nhật ảnh (?:đại diện|bìa)/i.test(lower)) return '🔄 Cập Nhật Trang / Thông Báo';
+
+      let bestLabel = '📌 Nội Dung Khác';
+      let bestScore = 0;
+
+      for (const rule of FP_PILLAR_RULES) {
+        let score = 0;
+        for (const term of rule.terms) {
+          if (lower.includes(term)) {
+            score += 1;
+            if (headline.includes(term)) score += 2; // Headline carries 2x extra weight
+          }
+        }
+        // Special boost for explicit minigame/giveaway or price promos
+        if (rule.id === 'minigame' && /(?:minigame|giveaway|giải ô chữ|rinh voucher|sample 0đ)/i.test(lower)) score += 3;
+        if (rule.id === 'promo' && (/\d+\.000đ|\d+k\b/i.test(lower) || (/\d+%/.test(lower) && /(?:giảm|sale|ưu đãi|voucher|khuyến mãi|combo|mua|đặt)/i.test(lower)))) score += 2;
+        if (score > bestScore) {
+          bestScore = score;
+          bestLabel = rule.label;
+        }
+      }
+      return bestLabel;
+    }
+
+    function extractTopTopicKeywords(posts, avgEng) {
+      const stopWords = new Set([
+        'của', 'và', 'các', 'cho', 'với', 'một', 'những', 'được', 'trong', 'không', 'này', 'đến', 'người',
+        'cùng', 'nhà', 'bạn', 'khi', 'từ', 'tại', 'về', 'đã', 'sẽ', 'đang', 'nhưng', 'nhiều', 'thêm', 'hơn',
+        'ngay', 'nhé', 'nha', 'nhaa', 'ơi', 'cả', 'mình', 'thì', 'mà', 'là', 'có', 'để', 'cũng', 'rồi', 'vào',
+        'trên', 'dưới', 'sau', 'trước', 'bên', 'theo', 'mỗi', 'mọi', 'rất', 'quá', 'thật', 'luôn', 'chỉ', 'đều',
+        'lại', 'hay', 'hoặc', 'vì', 'nên', 'như', 'vẫn', 'chưa', 'còn', 'đây', 'đó', 'nào', 'gì', 'sao', 'hãy',
+        'the', 'and', 'for', 'with', 'this', 'that', 'from', 'your', 'https', 'http', 'www', 'com', 'facebook',
+        'ảnh', 'cập', 'nhật', 'bài', 'viết', 'xem', 'năm', 'ngày', 'tháng', '2025', '2026', '2027'
+      ]);
+      const map = new Map();
+      for (const p of posts) {
+        const lines = String(p.caption || '')
+          .replace(/https?:\/\/\S+/gi, ' ')
+          .replace(/#[\p{L}\p{N}_]+/gu, ' ')
+          .toLowerCase()
+          .split(/\r?\n|[.,!?;:|•—–-]+/);
+        const uniqueTerms = new Set();
+        for (const seg of lines) {
+          const words = seg.match(/[\p{L}][\p{L}\p{N}]{2,}/gu) || [];
+          for (let i = 0; i < words.length - 1; i++) {
+            const w1 = words[i];
+            const w2 = words[i + 1];
+            if (!stopWords.has(w1) && !stopWords.has(w2)) {
+              uniqueTerms.add(w1 + ' ' + w2);
+            }
+          }
+        }
+        const eng = totalEngage(p);
+        for (const term of uniqueTerms) {
+          if (!map.has(term)) map.set(term, { term, count: 0, engage: 0 });
+          const entry = map.get(term);
+          entry.count++;
+          entry.engage += eng;
+        }
+      }
+      return Array.from(map.values())
+        .filter((x) => x.count >= 2)
+        .map((x) => ({
+          term: x.term,
+          count: x.count,
+          avgEng: x.engage / x.count,
+          liftPct: avgEng > 0 ? (((x.engage / x.count) - avgEng) / avgEng) * 100 : 0
+        }))
+        .sort((a, b) => (b.count * Math.log10(b.avgEng + 10)) - (a.count * Math.log10(a.avgEng + 10)))
+        .slice(0, 12);
+    }
+
+    function parseRFC4180Csv(text) {
+      const rows = [];
+      let row = [];
+      let field = '';
+      let inQuotes = false;
+      const s = String(text || '').replace(/^\uFEFF/, '');
+      for (let i = 0; i < s.length; i++) {
+        const ch = s[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (s[i + 1] === '"') { field += '"'; i++; }
+            else inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') inQuotes = true;
+          else if (ch === ',') { row.push(field); field = ''; }
+          else if (ch === '\r') { /* ignore CR */ }
+          else if (ch === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+          else field += ch;
+        }
+      }
+      if (field.length > 0 || row.length > 0) {
+        row.push(field);
+        rows.push(row);
+      }
+      return rows;
+    }
+
+    function importFanpageBusinessSuiteCSV(event) {
+      const file = event && event.target && event.target.files ? event.target.files[0] : null;
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const rows = parseRFC4180Csv(e.target.result || '');
+          if (rows.length < 2) throw new Error('File CSV trống hoặc không có dòng dữ liệu.');
+          const headers = rows[0].map((h) => String(h || '').trim().toLowerCase());
+          const colIdx = (...names) => {
+            for (const n of names) {
+              const i = headers.indexOf(n.toLowerCase());
+              if (i >= 0) return i;
+            }
+            return -1;
+          };
+
+          const iId = colIdx('id bài viết', 'post id');
+          const iPage = colIdx('tên trang', 'page name');
+          const iTitle = colIdx('tiêu đề', 'title');
+          const iDesc = colIdx('mô tả', 'description');
+          const iDur = colIdx('thời lượng (giây)', 'duration (sec)');
+          const iTime = colIdx('thời gian đăng', 'publish time');
+          const iUrl = colIdx('liên kết vĩnh viễn', 'permalink');
+          const iType = colIdx('loại bài viết', 'post type');
+          const iShared = colIdx('là bài viết chia sẻ', 'is share');
+          const iViews = colIdx('lượt xem', 'views', 'impressions');
+          const iReach = colIdx('người xem', 'reach');
+          const iReact = colIdx('cảm xúc', 'reactions');
+          const iCmt = colIdx('bình luận', 'comments');
+          const iShare = colIdx('lượt chia sẻ', 'shares');
+          const iClicks = colIdx('tổng lượt click', 'total clicks');
+
+          if (iUrl < 0 && iTitle < 0 && iReact < 0) {
+            throw new Error('Không nhận diện được cột chuẩn Meta Business Suite CSV.');
+          }
+
+          const imported = [];
+          let detectedPageName = '';
+          let detectedPageUrl = '';
+
+          for (let r = 1; r < rows.length; r++) {
+            const cols = rows[r];
+            if (!cols || cols.length < 5) continue;
+            const url = iUrl >= 0 ? String(cols[iUrl] || '').trim() : '';
+            const pageName = iPage >= 0 ? String(cols[iPage] || '').trim() : '';
+            if (pageName && !detectedPageName) detectedPageName = pageName;
+            if (url && !detectedPageUrl) {
+              const pm = url.match(/^(https:\/\/www\.facebook\.com\/[^/?#]+)/i);
+              if (pm && !/\/(?:reel|photo|watch|video)/i.test(pm[1])) detectedPageUrl = pm[1];
+            }
+
+            const title = iTitle >= 0 ? String(cols[iTitle] || '').trim() : '';
+            const desc = iDesc >= 0 ? String(cols[iDesc] || '').trim() : '';
+            const caption = desc.length > title.length ? desc : title;
+            const rawType = iType >= 0 ? String(cols[iType] || '').trim() : '';
+            const isSharedPost = iShared >= 0 && String(cols[iShared] || '').trim() === '1';
+            const creativeType = classifyCreativeBucket(rawType, url);
+            const views = iViews >= 0 ? parseNum(cols[iViews]) : 0;
+            const reach = iReach >= 0 ? parseNum(cols[iReach]) : 0;
+            const reactions = iReact >= 0 ? parseNum(cols[iReact]) : 0;
+            const comments = iCmt >= 0 ? parseNum(cols[iCmt]) : 0;
+            const shares = iShare >= 0 ? parseNum(cols[iShare]) : 0;
+            const clicks = iClicks >= 0 ? parseNum(cols[iClicks]) : 0;
+            const durationSec = iDur >= 0 ? parseNum(cols[iDur]) : 0;
+
+            let createdTimeMs = 0;
+            if (iTime >= 0 && cols[iTime]) {
+              const ts = Date.parse(String(cols[iTime]).trim());
+              if (!isNaN(ts)) createdTimeMs = ts;
+            }
+
+            imported.push(normalizeFanpagePost({
+              postId: iId >= 0 ? String(cols[iId] || '').trim() : '',
+              url,
+              pageName: pageName || detectedPageName || 'Fanpage Business Suite',
+              caption,
+              isSharedPost,
+              creativeType,
+              reactions,
+              comments,
+              shares,
+              viewVideo: creativeType === 'video' ? views : 0,
+              viewPost: creativeType !== 'video' ? views : 0,
+              reach,
+              clicks,
+              durationSec,
+              createdTimeMs,
+              createdAt: createdTimeMs > 0 ? new Date(createdTimeMs).toISOString() : '',
+              source: 'business-suite-csv'
+            }, imported.length + 1));
+          }
+
+          if (imported.length === 0) throw new Error('Không đọc được bài viết hợp lệ nào từ file CSV.');
+
+          fanpageData = {
+            pageInfo: {
+              name: detectedPageName || file.name.replace(/\.csv$/i, ''),
+              url: detectedPageUrl || (imported[0] && imported[0].url) || '',
+              followersCount: 0,
+              followersText: '📊 Dữ liệu Meta Business Suite CSV',
+              scannedAt: new Date().toISOString()
+            },
+            posts: imported
+          };
+          saveFanpageState();
+          renderFanpageView();
+          showToast(`📥 Đã nhập thành công ${imported.length} bài viết của "${fanpageData.pageInfo.name}" từ Meta Business Suite CSV!`);
+        } catch (err) {
+          showToast('❌ Lỗi đọc CSV Business Suite: ' + err.message, true);
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file, 'UTF-8');
+    }
+
+    function hasPostCTA(caption) {
+      return /(?:\?|bình luận|comment|cmt|tag|chia sẻ|share|inbox|ib|nhắn tin|bấm vào|xem ngay|ý kiến của bạn|bạn chọn|theo bạn|để lại)/i.test(String(caption || ''));
+    }
+
+    function normalizeFanpagePost(raw, idxHint) {
+      const base = normalizePostItem(raw, idxHint);
+      const creativeType = classifyCreativeBucket(raw.creativeType || base.postType, base.url);
+      const pillar = raw.pillar || classifyContentPillar(base.caption);
+      const createdTimeMs = Number(raw.createdTimeMs) || (base.createdAt ? Date.parse(base.createdAt) || 0 : 0);
+      return Object.assign(base, {
+        creativeType,
+        isSharedPost: !!raw.isSharedPost,
+        mediaCount: Number(raw.mediaCount) || (creativeType === 'multi_photo' ? 3 : (creativeType === 'status' || creativeType === 'link' ? 0 : 1)),
+        pillar,
+        createdTimeMs,
+        createdAt: base.createdAt || (createdTimeMs > 0 ? new Date(createdTimeMs).toISOString() : '')
+      });
+    }
+
+    function saveFanpageState() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.FANPAGE, JSON.stringify(fanpageData));
+      } catch (e) { /* ignore quota */ }
+    }
+
+    function requestStopFanpageScan() {
+      stopFanpageScanRequested = true;
+      window.postMessage({ channel: 'FB_REPORT_EXT', type: 'ABORT_SCAN' }, '*');
+      showToast('⏹ Đang dừng quét Fanpage...');
+    }
+
+    async function startFanpageScan() {
+      if (isScanningFanpage) return;
+      const urlInput = (document.getElementById('fanpageUrlInput').value || '').trim();
+      if (!urlInput || !/facebook\.com/i.test(urlInput)) {
+        return showToast('Vui lòng nhập link Fanpage Facebook hợp lệ (VD: https://www.facebook.com/Theanh28)!', true);
+      }
+      if (!extConnected) {
+        openExtensionModal();
+        return showToast('Cần kết nối Chrome Extension v2.4.0 để quét Fanpage trực tiếp miễn phí (hoặc bấm Tải Fanpage Demo để xem trước).', true);
+      }
+
+      const maxPosts = parseInt(document.getElementById('fanpageMaxPostsSelect').value, 10) || 30;
+      const monthsBack = parseInt(document.getElementById('fanpageMonthsSelect').value, 10) || 0;
+      const focusTab = document.getElementById('fanpageFocusTabChk').checked;
+      const waitMs = parseInt(document.getElementById('extWaitMs').value, 10) || 4000;
+
+      isScanningFanpage = true;
+      stopFanpageScanRequested = false;
+      document.getElementById('btnStartFanpageScan').disabled = true;
+      document.getElementById('btnStopFanpageScan').classList.remove('hidden');
+      document.getElementById('fanpageProgressWrap').classList.remove('hidden');
+      document.getElementById('fanpageProgressBar').style.width = '5%';
+      document.getElementById('fanpageProgressCounter').textContent = `0/${maxPosts}`;
+      const rangeLabel = monthsBack > 0 ? ` trong ${monthsBack} tháng gần nhất` : '';
+      document.getElementById('fanpageProgressText').textContent = `⏳ Đang mở Fanpage và thu thập tối đa ${maxPosts} bài viết${rangeLabel}...`;
+
+      try {
+        const res = await scanPagePostsViaExtension(urlInput, waitMs, maxPosts, monthsBack, focusTab);
+        if (!res || !res.ok || !res.data) {
+          throw new Error((res && res.errorMessage) || 'Không thể quét dữ liệu từ Fanpage này.');
+        }
+
+        const rawPosts = Array.isArray(res.data.posts) ? res.data.posts : [];
+        if (rawPosts.length === 0) {
+          throw new Error('Không tìm thấy bài viết công khai nào trên Fanpage này (hãy chắc chắn bạn đã đăng nhập Facebook trên Chrome nếu trang yêu cầu).');
+        }
+
+        fanpageData = {
+          pageInfo: res.data.pageInfo || { name: rawPosts[0].pageName || 'Fanpage Facebook', url: urlInput, scannedAt: new Date().toISOString() },
+          posts: rawPosts.map((p, i) => normalizeFanpagePost(p, i + 1))
+        };
+        saveFanpageState();
+        renderFanpageView();
+
+        document.getElementById('fanpageProgressBar').style.width = '100%';
+        document.getElementById('fanpageProgressCounter').textContent = `${fanpageData.posts.length}/${maxPosts}`;
+        const dbg = res.debug || {};
+        const vidPart = dbg.videoTargets > 0 ? ` • 🎬 Video Views: ${dbg.videoViewsEnriched || 0}/${dbg.videoTargets}` : '';
+        document.getElementById('fanpageProgressText').textContent =
+          `✅ Hoàn tất! Đã quét ${fanpageData.posts.length} bài viết từ "${fanpageData.pageInfo.name}" (SSR: ${dbg.ssrAdded || 0} • GraphQL: ${dbg.gqlAdded || 0} • DOM: ${dbg.domAdded || 0}${vidPart}).`;
+        showToast(`✅ Đã quét & phân tích ${fanpageData.posts.length} bài viết từ ${fanpageData.pageInfo.name}!`);
+      } catch (err) {
+        document.getElementById('fanpageProgressText').textContent = '❌ ' + (err.message || 'Lỗi quét Fanpage.');
+        showToast('❌ ' + (err.message || 'Lỗi quét Fanpage.'), true);
+      } finally {
+        isScanningFanpage = false;
+        document.getElementById('btnStartFanpageScan').disabled = false;
+        document.getElementById('btnStopFanpageScan').classList.add('hidden');
+        window.postMessage({ channel: 'FB_REPORT_EXT', type: 'END_BATCH' }, '*');
+      }
+    }
+
+    function importFanpageFromTab1() {
+      if (postsData.length === 0) return showToast('Tab 1 chưa có bài viết nào để lấy sang!', true);
+      // Pick the Fanpage with the most posts in Tab 1
+      const byPage = new Map();
+      for (const p of postsData) {
+        const key = p.pageName || 'Facebook Page';
+        if (!byPage.has(key)) byPage.set(key, []);
+        byPage.get(key).push(p);
+      }
+      const sorted = Array.from(byPage.entries()).sort((a, b) => b[1].length - a[1].length);
+      const [topName, items] = sorted[0];
+      fanpageData = {
+        pageInfo: {
+          name: topName,
+          url: items[0].url || '',
+          followersCount: 0,
+          followersText: '',
+          scannedAt: new Date().toISOString()
+        },
+        posts: items.map((p, i) => normalizeFanpagePost(p, i + 1))
+      };
+      saveFanpageState();
+      renderFanpageView();
+      showToast(`📋 Đã lấy ${items.length} bài viết của "${topName}" từ Tab 1 sang Fanpage Analytics!`);
+    }
+
+    function pushFanpageToTab1() {
+      if (!fanpageData.posts || fanpageData.posts.length === 0) return showToast('Chưa có bài viết Fanpage nào để đẩy sang Tab 1!', true);
+      const existingUrls = new Set(postsData.map((p) => p.url));
+      let added = 0;
+      for (const fp of fanpageData.posts) {
+        if (!existingUrls.has(fp.url)) {
+          postsData.push(normalizePostItem(fp, postsData.length + 1));
+          existingUrls.add(fp.url);
+          added++;
+        }
+      }
+      savePostsState();
+      renderAll();
+      showToast(`📤 Đã đẩy ${added} bài viết mới sang Tab 1 (Báo Cáo Bài Viết & 6 Biểu Đồ)!`);
+    }
+
+    function clearFanpageData() {
+      fanpageData = { pageInfo: null, posts: [] };
+      saveFanpageState();
+      document.getElementById('fanpageAuditReportBox').value = '';
+      document.getElementById('fanpageProgressWrap').classList.add('hidden');
+      renderFanpageView();
+      showToast('🗑️ Đã xoá dữ liệu Fanpage Analytics.');
+    }
+
+    function jumpToCommentsFromFanpage(postUrl) {
+      if (!postUrl) return;
+      document.getElementById('commentUrlInput').value = postUrl;
+      switchMainTab('comments');
+      showToast('💬 Đã chuyển link bài viết sang Tab Bình Luận — bấm "Bắt Đầu Quét Bình Luận" để thu thập!');
+    }
+
+    function computeFanpageAnalytics(posts) {
+      const n = posts.length;
+      if (n === 0) return null;
+
+      let totalReact = 0, totalCmt = 0, totalShare = 0, totalVideoViews = 0;
+      let maxReact = 0, maxCmt = 0, maxShare = 0, maxVideoViews = 0;
+      let videoPostCount = 0;
+      const rbTotal = { like: 0, love: 0, care: 0, haha: 0, wow: 0, sad: 0, angry: 0 };
+      const engages = [];
+
+      const creativeStats = {};
+      Object.keys(FP_CREATIVE_META).forEach((k) => {
+        creativeStats[k] = { key: k, count: 0, react: 0, cmt: 0, share: 0, engage: 0, views: 0, videoCnt: 0 };
+      });
+
+      const pillarStats = new Map();
+      const lengthBuckets = {
+        vshort: { label: 'Rất ngắn (<100 ký tự)', count: 0, engage: 0, share: 0 },
+        short: { label: 'Ngắn–Vừa (100–300)', count: 0, engage: 0, share: 0 },
+        medium: { label: 'Trung bình–Dài (301–600)', count: 0, engage: 0, share: 0 },
+        long: { label: 'Rất dài (>600 ký tự)', count: 0, engage: 0, share: 0 }
+      };
+      let totalCaptionChars = 0;
+      let totalCaptionWords = 0;
+      const ctaStats = {
+        withCta: { count: 0, engage: 0, cmt: 0 },
+        noCta: { count: 0, engage: 0, cmt: 0 }
+      };
+
+      const hourBuckets = Array.from({ length: 24 }, (_, h) => ({ hour: h, count: 0, engage: 0 }));
+      // 7 weekdays (0=T2 .. 6=CN) x 5 time slots
+      const slotDefs = [
+        { label: 'Sáng (6-11h)', test: (h) => h >= 6 && h < 11 },
+        { label: 'Trưa (11-14h)', test: (h) => h >= 11 && h < 14 },
+        { label: 'Chiều (14-18h)', test: (h) => h >= 14 && h < 18 },
+        { label: 'Tối (18-22h)', test: (h) => h >= 18 && h < 22 },
+        { label: 'Đêm (22-6h)', test: (h) => h >= 22 || h < 6 }
+      ];
+      const dayLabels = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ Nhật'];
+      const heatmap = dayLabels.map((d) => ({ day: d, totalCount: 0, totalEngage: 0, slots: slotDefs.map((s) => ({ label: s.label, count: 0, engage: 0 })) }));
+
+      const hashtagMap = new Map();
+      let withHashtagCnt = 0, withHashtagEng = 0, noHashtagCnt = 0, noHashtagEng = 0;
+
+      const datedPosts = [];
+
+      for (const p of posts) {
+        const eng = totalEngage(p);
+        engages.push(eng);
+        totalReact += p.reactions;
+        totalCmt += p.comments;
+        totalShare += p.shares;
+        if (p.reactions > maxReact) maxReact = p.reactions;
+        if (p.comments > maxCmt) maxCmt = p.comments;
+        if (p.shares > maxShare) maxShare = p.shares;
+        if (p.viewVideo > 0) {
+          totalVideoViews += p.viewVideo;
+          if (p.viewVideo > maxVideoViews) maxVideoViews = p.viewVideo;
+        }
+        if (p.creativeType === 'video') videoPostCount++;
+
+        const rb = p.reactionBreakdown || {};
+        for (const k of Object.keys(rbTotal)) rbTotal[k] += (Number(rb[k]) || 0);
+
+        // Creative stats
+        const cs = creativeStats[p.creativeType] || creativeStats.status;
+        cs.count++;
+        cs.react += p.reactions;
+        cs.cmt += p.comments;
+        cs.share += p.shares;
+        cs.engage += eng;
+        if (p.viewVideo > 0) { cs.views += p.viewVideo; cs.videoCnt++; }
+
+        // Pillar stats
+        const pil = p.pillar || classifyContentPillar(p.caption);
+        if (!pillarStats.has(pil)) pillarStats.set(pil, { pillar: pil, count: 0, engage: 0, share: 0, react: 0, cmt: 0 });
+        const ps = pillarStats.get(pil);
+        ps.count++;
+        ps.engage += eng;
+        ps.share += p.shares;
+        ps.react += p.reactions;
+        ps.cmt += p.comments;
+
+        // Caption length & CTA
+        const capStr = (p.caption || '').trim();
+        const len = capStr.length;
+        totalCaptionChars += len;
+        totalCaptionWords += capStr ? capStr.split(/\s+/).length : 0;
+        const lb = len < 100
+          ? lengthBuckets.vshort
+          : (len <= 300 ? lengthBuckets.short : (len <= 600 ? lengthBuckets.medium : lengthBuckets.long));
+        lb.count++; lb.engage += eng; lb.share += p.shares;
+        if (hasPostCTA(p.caption)) {
+          ctaStats.withCta.count++; ctaStats.withCta.engage += eng; ctaStats.withCta.cmt += p.comments;
+        } else {
+          ctaStats.noCta.count++; ctaStats.noCta.engage += eng; ctaStats.noCta.cmt += p.comments;
+        }
+
+        // Hashtags
+        const tags = Array.from(new Set(((p.caption || '').match(/#[\p{L}\p{N}_]+/gu) || []).map((t) => t.toLowerCase())));
+        if (tags.length > 0) {
+          withHashtagCnt++; withHashtagEng += eng;
+          for (const tag of tags) {
+            if (!hashtagMap.has(tag)) hashtagMap.set(tag, { tag, count: 0, engage: 0, share: 0 });
+            const ht = hashtagMap.get(tag);
+            ht.count++; ht.engage += eng; ht.share += p.shares;
+          }
+        } else {
+          noHashtagCnt++; noHashtagEng += eng;
+        }
+
+        // Timing
+        const dt = p.createdTimeMs > 0 ? new Date(p.createdTimeMs) : (p.createdAt ? new Date(p.createdAt) : null);
+        if (dt && !isNaN(dt.getTime())) {
+          datedPosts.push({ post: p, dt, eng });
+          const h = dt.getHours();
+          hourBuckets[h].count++;
+          hourBuckets[h].engage += eng;
+          const jsDay = dt.getDay(); // 0=Sun..6=Sat
+          const dayIdx = jsDay === 0 ? 6 : jsDay - 1;
+          heatmap[dayIdx].totalCount++;
+          heatmap[dayIdx].totalEngage += eng;
+          const slotIdx = slotDefs.findIndex((s) => s.test(h));
+          if (slotIdx >= 0) {
+            heatmap[dayIdx].slots[slotIdx].count++;
+            heatmap[dayIdx].slots[slotIdx].engage += eng;
+          }
+        }
+      }
+
+      const totalEng = totalReact + totalCmt + totalShare;
+      const avgEng = totalEng / n;
+      const sortedEng = [...engages].sort((a, b) => a - b);
+      const medianEng = n % 2 === 1 ? sortedEng[(n - 1) / 2] : (sortedEng[n / 2 - 1] + sortedEng[n / 2]) / 2;
+      const shareRatio = totalReact > 0 ? (totalShare / totalReact) * 100 : 0;
+      const cmtRatio = totalReact > 0 ? (totalCmt / totalReact) * 100 : 0;
+
+      // Chronological sort (oldest -> newest) for Trend & Cadence
+      datedPosts.sort((a, b) => a.dt.getTime() - b.dt.getTime());
+      let spanDays = 1;
+      let postsPerWeek = n;
+      let postsPerDay = n;
+      let dateRangeText = 'Chưa rõ thời gian';
+      let trendPct = 0;
+
+      if (datedPosts.length >= 2) {
+        const firstDt = datedPosts[0].dt;
+        const lastDt = datedPosts[datedPosts.length - 1].dt;
+        spanDays = Math.max(1, (lastDt.getTime() - firstDt.getTime()) / 86400000);
+        postsPerDay = n / spanDays;
+        postsPerWeek = postsPerDay * 7;
+        const fmtShort = (d) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+        dateRangeText = `${fmtShort(firstDt)} → ${fmtShort(lastDt)} (${Math.round(spanDays)} ngày)`;
+
+        const half = Math.floor(datedPosts.length / 2);
+        const firstHalfAvg = datedPosts.slice(0, half).reduce((s, x) => s + x.eng, 0) / Math.max(1, half);
+        const secondHalfAvg = datedPosts.slice(half).reduce((s, x) => s + x.eng, 0) / Math.max(1, datedPosts.length - half);
+        if (firstHalfAvg > 0) trendPct = ((secondHalfAvg - firstHalfAvg) / firstHalfAvg) * 100;
+      }
+
+      const creativeRows = Object.values(creativeStats)
+        .filter((c) => c.count > 0)
+        .map((c) => ({
+          key: c.key,
+          meta: FP_CREATIVE_META[c.key],
+          count: c.count,
+          sharePct: (c.count / n) * 100,
+          avgReact: c.react / c.count,
+          avgCmt: c.cmt / c.count,
+          avgShare: c.share / c.count,
+          avgEng: c.engage / c.count,
+          avgViews: c.videoCnt > 0 ? c.views / c.videoCnt : 0,
+          shareToReact: c.react > 0 ? (c.share / c.react) * 100 : 0,
+          liftPct: avgEng > 0 ? (((c.engage / c.count) - avgEng) / avgEng) * 100 : 0
+        }))
+        .sort((a, b) => b.avgEng - a.avgEng);
+
+      const pillarRows = Array.from(pillarStats.values())
+        .map((p) => ({
+          pillar: p.pillar,
+          count: p.count,
+          sharePct: (p.count / n) * 100,
+          avgReact: p.react / p.count,
+          avgCmt: p.cmt / p.count,
+          avgEng: p.engage / p.count,
+          avgShare: p.share / p.count,
+          liftPct: avgEng > 0 ? (((p.engage / p.count) - avgEng) / avgEng) * 100 : 0
+        }))
+        .sort((a, b) => b.avgEng - a.avgEng);
+
+      const hashtagRows = Array.from(hashtagMap.values())
+        .map((h) => ({ tag: h.tag, count: h.count, avgEng: h.engage / h.count, avgShare: h.share / h.count }))
+        .sort((a, b) => b.avgEng - a.avgEng);
+
+      const activeHours = hourBuckets.filter((h) => h.count > 0).map((h) => ({ hour: h.hour, count: h.count, avgEng: h.engage / h.count }));
+      const bestHour = activeHours.length > 0 ? [...activeHours].sort((a, b) => b.avgEng - a.avgEng)[0] : null;
+      const activeDays = heatmap.filter((d) => d.totalCount > 0).map((d) => ({ day: d.day, count: d.totalCount, avgEng: d.totalEngage / d.totalCount }));
+      const bestDay = activeDays.length > 0 ? [...activeDays].sort((a, b) => b.avgEng - a.avgEng)[0] : null;
+
+      // Best Heatmap Cell
+      let bestSlot = null;
+      for (const row of heatmap) {
+        for (const cell of row.slots) {
+          if (cell.count > 0) {
+            const avg = cell.engage / cell.count;
+            if (!bestSlot || avg > bestSlot.avgEng) {
+              bestSlot = { day: row.day, slot: cell.label, count: cell.count, avgEng: avg };
+            }
+          }
+        }
+      }
+
+      // Fanpage Karma–style Health Score (0–100)
+      const engageScore = Math.min(35, Math.round(Math.log10(Math.max(10, avgEng)) * 9));
+      const viralScore = Math.min(25, Math.round(shareRatio * 2.2 + cmtRatio * 1.1));
+      const cadenceScore = Math.min(20, Math.round(Math.min(postsPerWeek, 14) * 1.5));
+      const diversityScore = Math.min(20, creativeRows.length * 5);
+      const healthScore = Math.max(15, Math.min(100, engageScore + viralScore + cadenceScore + diversityScore));
+      const grade = healthScore >= 85 ? 'A+' : (healthScore >= 75 ? 'A' : (healthScore >= 65 ? 'B+' : (healthScore >= 55 ? 'B' : 'C')));
+
+      const sortedByEngage = [...posts].sort((a, b) => totalEngage(b) - totalEngage(a));
+      const winners = sortedByEngage.slice(0, 5);
+      // Exclude reshared posts with 0 native metrics from Top 5 Lowest (unless fewer than 5 original posts exist)
+      const eligibleForLosers = sortedByEngage.filter((p) => !(p.isSharedPost && totalEngage(p) === 0));
+      const losersPool = eligibleForLosers.length >= 5 ? eligibleForLosers : sortedByEngage;
+      const losers = [...losersPool].reverse().slice(0, 5);
+
+      const topicKeywords = extractTopTopicKeywords(posts, avgEng);
+      const avgCaptionChars = Math.round(totalCaptionChars / n);
+      const avgCaptionWords = Math.round(totalCaptionWords / n);
+
+      return {
+        n, totalReact, totalCmt, totalShare, totalEng, totalVideoViews,
+        maxReact, maxCmt, maxShare, maxVideoViews, videoPostCount,
+        avgEng, medianEng, shareRatio, cmtRatio, rbTotal,
+        spanDays, postsPerDay, postsPerWeek, dateRangeText, trendPct,
+        creativeRows, pillarRows, topicKeywords, lengthBuckets, avgCaptionChars, avgCaptionWords, ctaStats,
+        hourBuckets, heatmap, slotDefs, bestHour, bestDay, bestSlot,
+        hashtagRows, withHashtagCnt, withHashtagEng, noHashtagCnt, noHashtagEng,
+        datedPosts, winners, losers, healthScore, grade
+      };
+    }
+
+    function renderFanpageView() {
+      const posts = fanpageData.posts || [];
+      document.getElementById('badgeFanpageCount').textContent = posts.length;
+
+      const banner = document.getElementById('fpProfileBanner');
+      if (posts.length === 0) {
+        banner.classList.add('hidden');
+        ['fpKpiReactTotal', 'fpKpiCmtTotal', 'fpKpiShareTotal', 'fpKpiVideoTotal', 'fpKpiEngageTotal', 'fpKpiPostsPerWeek'].forEach((id) => {
+          document.getElementById(id).textContent = '0';
+        });
+        document.getElementById('fpKpiTopCreative').textContent = '—';
+        document.getElementById('fpCreativeTableBody').innerHTML = '<tr><td colspan="11" class="p-6 text-center text-slate-500">Chưa có dữ liệu Fanpage. Hãy nhập link Fanpage hoặc bấm <strong>🎯 Tải Fanpage Demo (30 Bài)</strong>.</td></tr>';
+        document.getElementById('fpPillarTableBody').innerHTML = '<tr><td colspan="9" class="p-5 text-center text-slate-500">Chưa có dữ liệu phân loại chủ đề.</td></tr>';
+        const pilBadgeReset = document.getElementById('fpPillarSummaryBadge');
+        if (pilBadgeReset) pilBadgeReset.textContent = '';
+        const kwReset = document.getElementById('fpTopicKeywordsList');
+        if (kwReset) kwReset.innerHTML = 'Chưa có dữ liệu.';
+        document.getElementById('fpCaptionCtaCards').innerHTML = '<div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800 text-slate-500 text-center">Chưa có dữ liệu.</div>';
+        document.getElementById('fpHeatmapContainer').innerHTML = '<div class="p-6 text-center text-xs text-slate-500">Chưa có dữ liệu thời gian đăng bài.</div>';
+        document.getElementById('fpHashtagTableBody').innerHTML = '<tr><td colspan="4" class="p-4 text-center text-slate-500">Chưa có #hashtag.</td></tr>';
+        document.getElementById('fpWinnersList').innerHTML = '<div class="p-4 text-center text-slate-500">Chưa có dữ liệu.</div>';
+        document.getElementById('fpLosersList').innerHTML = '<div class="p-4 text-center text-slate-500">Chưa có dữ liệu.</div>';
+        document.getElementById('fpPostsTableBody').innerHTML = '<tr><td colspan="11" class="p-8 text-center text-slate-500">Chưa có bài viết Fanpage nào.</td></tr>';
+        document.getElementById('fpTableFilterSummary').textContent = 'Hiển thị 0/0 bài';
+        ['fpCreativeMix', 'fpCreativePerf', 'fpPillarMix', 'fpPillarPerf', 'fpCaptionLen', 'fpTrendLine', 'fpHoursBar'].forEach((k) => {
+          if (charts[k]) { charts[k].destroy(); delete charts[k]; }
+        });
+        return;
+      }
+
+      const m = computeFanpageAnalytics(posts);
+      const info = fanpageData.pageInfo || { name: posts[0].pageName || 'Fanpage Facebook', url: posts[0].url || '' };
+
+      // 1. Profile Banner
+      banner.classList.remove('hidden');
+      const initials = (info.name || 'FP').split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() || 'FP';
+      document.getElementById('fpAvatarInitial').textContent = initials;
+      document.getElementById('fpBannerName').textContent = info.name || 'Fanpage Facebook';
+      document.getElementById('fpBannerGrade').textContent = 'Hạng ' + m.grade;
+      const folEl = document.getElementById('fpBannerFollowers');
+      if (info.followersText || info.followersCount > 0) {
+        folEl.textContent = '👥 ' + (info.followersText || (fmtCompact(info.followersCount) + ' followers'));
+        folEl.classList.remove('hidden');
+      } else {
+        folEl.classList.add('hidden');
+      }
+      const urlEl = document.getElementById('fpBannerUrl');
+      urlEl.textContent = info.url || '—';
+      urlEl.href = info.url || '#';
+      document.getElementById('fpBannerDateRange').textContent = '📅 ' + m.dateRangeText;
+      document.getElementById('fpBannerPostCount').textContent = `📝 ${m.n} bài đã quét`;
+      document.getElementById('fpBannerScore').textContent = m.healthScore;
+      const trendEl = document.getElementById('fpBannerTrend');
+      const trendSign = m.trendPct >= 0 ? '+' : '';
+      trendEl.textContent = `${m.trendPct >= 0 ? '📈' : '📉'} ${trendSign}${m.trendPct.toFixed(1)}%`;
+      trendEl.className = 'font-mono-num text-sm font-bold ' + (m.trendPct >= 0 ? 'text-emerald-300' : 'text-rose-300');
+
+      // 2. 7 KPI Cards
+      const rPct = m.totalEng > 0 ? ((m.totalReact / m.totalEng) * 100).toFixed(1) : '0';
+      const cPct = m.totalEng > 0 ? ((m.totalCmt / m.totalEng) * 100).toFixed(1) : '0';
+      const sPct = m.totalEng > 0 ? ((m.totalShare / m.totalEng) * 100).toFixed(1) : '0';
+
+      document.getElementById('fpKpiReactTotal').textContent = fmtNum(m.totalReact);
+      document.getElementById('fpKpiReactPct').textContent = rPct + '% TT';
+      document.getElementById('fpKpiReactAvg').textContent = 'TB: ' + fmtNum(m.totalReact / m.n);
+      document.getElementById('fpKpiReactMax').textContent = 'Max: ' + fmtNum(m.maxReact);
+      document.getElementById('fpKpiReactMix').textContent = `👍 ${fmtCompact(m.rbTotal.like)} • ❤️ ${fmtCompact(m.rbTotal.love)} • 😆 ${fmtCompact(m.rbTotal.haha)}`;
+
+      document.getElementById('fpKpiCmtTotal').textContent = fmtNum(m.totalCmt);
+      document.getElementById('fpKpiCmtPct').textContent = cPct + '% TT';
+      document.getElementById('fpKpiCmtAvg').textContent = 'TB: ' + fmtNum(m.totalCmt / m.n);
+      document.getElementById('fpKpiCmtMax').textContent = 'Max: ' + fmtNum(m.maxCmt);
+      document.getElementById('fpKpiCmtRatio').textContent = `Cmt/React: ${m.cmtRatio.toFixed(1)}%`;
+
+      document.getElementById('fpKpiShareTotal').textContent = fmtNum(m.totalShare);
+      document.getElementById('fpKpiSharePct').textContent = sPct + '% TT';
+      document.getElementById('fpKpiShareAvg').textContent = 'TB: ' + fmtNum(m.totalShare / m.n);
+      document.getElementById('fpKpiShareMax').textContent = 'Max: ' + fmtNum(m.maxShare);
+      document.getElementById('fpKpiShareRatio').textContent = `Share/React: ${m.shareRatio.toFixed(1)}%`;
+
+      document.getElementById('fpKpiVideoTotal').textContent = fmtNum(m.totalVideoViews);
+      document.getElementById('fpKpiVideoBadge').textContent = `${m.videoPostCount} video`;
+      document.getElementById('fpKpiVideoAvg').textContent = 'TB: ' + fmtNum(m.videoPostCount > 0 ? m.totalVideoViews / m.videoPostCount : 0);
+      document.getElementById('fpKpiVideoMax').textContent = 'Max: ' + fmtNum(m.maxVideoViews);
+
+      document.getElementById('fpKpiEngageTotal').textContent = fmtNum(m.totalEng);
+      document.getElementById('fpKpiPostBadge').textContent = `${m.n} bài`;
+      document.getElementById('fpKpiEngageAvg').textContent = 'TB: ' + fmtNum(m.avgEng);
+      document.getElementById('fpKpiEngageMed').textContent = 'Median: ' + fmtNum(m.medianEng);
+
+      document.getElementById('fpKpiPostsPerWeek').textContent = m.postsPerWeek.toFixed(1) + '/tuần';
+      document.getElementById('fpKpiCadenceBadge').textContent = Math.round(m.spanDays) + ' ngày';
+      document.getElementById('fpKpiPostsPerDay').textContent = `${m.postsPerDay.toFixed(1)} bài/ngày`;
+      document.getElementById('fpKpiPeakDay').textContent = m.bestDay ? m.bestDay.day : '—';
+
+      const topC = m.creativeRows[0];
+      document.getElementById('fpKpiScoreBadge').textContent = `${m.healthScore}/100`;
+      document.getElementById('fpKpiTopCreative').textContent = topC ? topC.meta.short : '—';
+      document.getElementById('fpKpiTopCreativeSub').textContent = topC ? `TB: ${fmtNum(topC.avgEng)} engage/bài` : '—';
+      document.getElementById('fpKpiTopHourSub').textContent = m.bestHour ? `Giờ vàng: ${String(m.bestHour.hour).padStart(2, '0')}:00 (${fmtCompact(m.bestHour.avgEng)} TB)` : 'Giờ vàng: —';
+
+      // 3. Creative Quick Pills & Table
+      document.getElementById('fpCreativeQuickPills').innerHTML = m.creativeRows.map((c) =>
+        `<span class="px-2 py-0.5 rounded-full border font-semibold ${c.meta.badgeClass}">${c.meta.short}: ${c.count} (${c.sharePct.toFixed(0)}%)</span>`
+      ).join('');
+
+      document.getElementById('fpCreativeTableBody').innerHTML = m.creativeRows.map((c) => {
+        const liftClass = c.liftPct >= 10 ? 'text-emerald-300' : (c.liftPct <= -10 ? 'text-rose-300' : 'text-slate-300');
+        const rating = c.liftPct >= 20 ? '🔥 Chủ lực (Scale)' : (c.liftPct >= 0 ? '✅ Tốt' : (c.liftPct >= -20 ? '⚠️ Trung bình' : '📉 Cần tối ưu'));
+        return `<tr class="hover:bg-slate-900/70">
+          <td class="p-2.5 font-semibold"><span class="px-2 py-0.5 rounded-md border ${c.meta.badgeClass}">${c.meta.label}</span></td>
+          <td class="p-2.5 text-right font-mono-num font-bold text-white">${c.count}</td>
+          <td class="p-2.5 text-right font-mono-num text-slate-300">${c.sharePct.toFixed(1)}%</td>
+          <td class="p-2.5 text-right font-mono-num text-blue-300">${fmtNum(c.avgReact)}</td>
+          <td class="p-2.5 text-right font-mono-num text-cyan-300">${fmtNum(c.avgCmt)}</td>
+          <td class="p-2.5 text-right font-mono-num text-emerald-300">${fmtNum(c.avgShare)}</td>
+          <td class="p-2.5 text-right font-mono-num font-bold text-white">${fmtNum(c.avgEng)}</td>
+          <td class="p-2.5 text-right font-mono-num text-amber-300">${c.avgViews > 0 ? fmtNum(c.avgViews) : '—'}</td>
+          <td class="p-2.5 text-right font-mono-num text-slate-300">${c.shareToReact.toFixed(1)}%</td>
+          <td class="p-2.5 text-right font-mono-num font-bold ${liftClass}">${c.liftPct >= 0 ? '+' : ''}${c.liftPct.toFixed(0)}%</td>
+          <td class="p-2.5 text-xs">${rating}</td>
+        </tr>`;
+      }).join('');
+
+      // 4. Content Pillar Table & Summary Badge
+      const pilBadge = document.getElementById('fpPillarSummaryBadge');
+      if (pilBadge && m.pillarRows.length > 0) {
+        const bestP = m.pillarRows[0];
+        pilBadge.textContent = `🏆 Dẫn đầu: ${bestP.pillar} (TB ${fmtNum(bestP.avgEng)} • ${bestP.liftPct >= 0 ? '+' : ''}${bestP.liftPct.toFixed(0)}%)`;
+      }
+      document.getElementById('fpPillarTableBody').innerHTML = m.pillarRows.map((p) => {
+        const liftClass = p.liftPct >= 10 ? 'text-emerald-300' : (p.liftPct <= -10 ? 'text-rose-300' : 'text-slate-300');
+        const badge = p.liftPct >= 15
+          ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">🚀 Đẩy mạnh (Cao)</span>'
+          : (p.liftPct <= -15
+            ? '<span class="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 font-semibold">📉 Làm mới (Thấp)</span>'
+            : '<span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-semibold">➖ Duy trì ổn định</span>');
+        return `<tr class="hover:bg-slate-900/70">
+          <td class="p-2.5 font-semibold text-white">${escapeHtml(p.pillar)}</td>
+          <td class="p-2.5 text-right font-mono-num font-bold text-white">${p.count}</td>
+          <td class="p-2.5 text-right font-mono-num text-slate-300">${p.sharePct.toFixed(1)}%</td>
+          <td class="p-2.5 text-right font-mono-num text-blue-300">${fmtNum(p.avgReact)}</td>
+          <td class="p-2.5 text-right font-mono-num text-cyan-300">${fmtNum(p.avgCmt)}</td>
+          <td class="p-2.5 text-right font-mono-num text-emerald-300">${fmtNum(p.avgShare)}</td>
+          <td class="p-2.5 text-right font-mono-num font-bold text-white">${fmtNum(p.avgEng)}</td>
+          <td class="p-2.5 text-right font-mono-num font-bold ${liftClass}">${p.liftPct >= 0 ? '+' : ''}${p.liftPct.toFixed(0)}%</td>
+          <td class="p-2.5">${badge}</td>
+        </tr>`;
+      }).join('');
+
+      // Populate pillar filter dropdown
+      const pillarSel = document.getElementById('fpFilterPillar');
+      const prevPil = pillarSel.value;
+      pillarSel.innerHTML = '<option value="all">Tất cả Chủ đề</option>' +
+        m.pillarRows.map((p) => `<option value="${escapeHtml(p.pillar)}">${escapeHtml(p.pillar)} (${p.count})</option>`).join('');
+      if (Array.from(pillarSel.options).some((o) => o.value === prevPil)) pillarSel.value = prevPil;
+
+      // Topic keywords strip
+      const kwEl = document.getElementById('fpTopicKeywordsList');
+      if (kwEl) {
+        kwEl.innerHTML = m.topicKeywords && m.topicKeywords.length > 0
+          ? m.topicKeywords.map((k) => {
+            const cls = k.liftPct >= 10
+              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+              : (k.liftPct <= -10 ? 'bg-rose-500/15 text-rose-300 border-rose-500/35' : 'bg-slate-800/90 text-slate-300 border-slate-700');
+            return `<span class="px-2 py-0.5 rounded-full border font-semibold ${cls}" title="TB ${fmtNum(k.avgEng)} tương tác (${k.liftPct >= 0 ? '+' : ''}${k.liftPct.toFixed(0)}% vs TB Page)">${escapeHtml(k.term)} <span class="opacity-75 font-mono-num">(${k.count} • ${fmtCompact(k.avgEng)})</span></span>`;
+          }).join('')
+          : '<span class="text-slate-500">Chưa đủ cụm từ lặp lại.</span>';
+      }
+
+      // 5. Caption Length & CTA Impact Cards
+      const lenArr = Object.values(m.lengthBuckets);
+      const bestLen = [...lenArr].filter((x) => x.count > 0).sort((a, b) => (b.engage / b.count) - (a.engage / a.count))[0];
+      const ctaAvg = m.ctaStats.withCta.count > 0 ? m.ctaStats.withCta.engage / m.ctaStats.withCta.count : 0;
+      const noCtaAvg = m.ctaStats.noCta.count > 0 ? m.ctaStats.noCta.engage / m.ctaStats.noCta.count : 0;
+      const ctaLift = noCtaAvg > 0 ? ((ctaAvg - noCtaAvg) / noCtaAvg) * 100 : 0;
+
+      document.getElementById('fpCaptionCtaCards').innerHTML = `
+        <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 flex items-center justify-between text-[11px]">
+          <span class="text-slate-400">📏 Độ dài Caption TB toàn kênh:</span>
+          <span class="font-mono-num font-bold text-sky-300">${fmtNum(m.avgCaptionChars)} ký tự (~${fmtNum(m.avgCaptionWords)} từ)</span>
+        </div>
+        ${lenArr.map((b) => {
+          const avg = b.count > 0 ? b.engage / b.count : 0;
+          const isBest = bestLen && bestLen.label === b.label;
+          return `<div class="p-2.5 rounded-xl bg-slate-950/70 border ${isBest ? 'border-emerald-500/40' : 'border-slate-800'} flex items-center justify-between">
+            <div>
+              <div class="font-semibold text-slate-200">${b.label} ${isBest ? '<span class="text-emerald-300 text-[10px]">★ Tốt nhất</span>' : ''}</div>
+              <div class="text-[11px] text-slate-400">${b.count} bài viết</div>
+            </div>
+            <div class="text-right font-mono-num">
+              <div class="font-bold text-white">${fmtNum(avg)}</div>
+              <div class="text-[10px] text-slate-400">TB tương tác</div>
+            </div>
+          </div>`;
+        }).join('')}
+        <div class="p-3 rounded-xl bg-fuchsia-950/25 border border-fuchsia-500/30 space-y-1">
+          <div class="flex items-center justify-between font-semibold text-fuchsia-200">
+            <span>💬 Hiệu quả bài có CTA (Hỏi/Tag/Share)</span>
+            <span class="font-mono-num ${ctaLift >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${ctaLift >= 0 ? '+' : ''}${ctaLift.toFixed(0)}%</span>
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-slate-300 font-mono-num">
+            <span>Có CTA (${m.ctaStats.withCta.count} bài): <strong>${fmtNum(ctaAvg)}</strong> TB</span>
+            <span>Không CTA (${m.ctaStats.noCta.count} bài): <strong>${fmtNum(noCtaAvg)}</strong> TB</span>
+          </div>
+        </div>`;
+
+      // 6. Timeline Summary & Heatmap Matrix
+      document.getElementById('fpTimelineSummaryPill').textContent = m.bestSlot
+        ? `🏆 Slot vàng: ${m.bestSlot.day} • ${m.bestSlot.slot} (TB ${fmtNum(m.bestSlot.avgEng)} engage)`
+        : 'Chưa đủ dữ liệu giờ đăng';
+
+      let maxCellAvg = 1;
+      for (const row of m.heatmap) {
+        for (const c of row.slots) {
+          if (c.count > 0) maxCellAvg = Math.max(maxCellAvg, c.engage / c.count);
+        }
+      }
+      document.getElementById('fpHeatmapContainer').innerHTML = `
+        <table class="w-full text-center border-collapse text-[11px]">
+          <thead>
+            <tr class="text-slate-400 border-b border-slate-800">
+              <th class="p-1.5 text-left">Ngày</th>
+              ${m.slotDefs.map((s) => `<th class="p-1.5">${s.label.split(' ')[0]}<br/><span class="text-[9px] text-slate-500">${s.label.split(' ')[1]}</span></th>`).join('')}
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/60">
+            ${m.heatmap.map((row) => `<tr>
+              <td class="p-1.5 text-left font-semibold text-slate-300 whitespace-nowrap">${row.day}</td>
+              ${row.slots.map((cell) => {
+                if (cell.count === 0) return '<td class="p-1.5 text-slate-600 bg-slate-900/40">—</td>';
+                const avg = cell.engage / cell.count;
+                const intensity = Math.max(0.15, Math.min(1, avg / maxCellAvg));
+                const bg = `rgba(217, 70, 239, ${(intensity * 0.65).toFixed(2)})`;
+                return `<td class="p-1.5 font-mono-num rounded" style="background:${bg}" title="${row.day} • ${cell.label}: ${cell.count} bài • TB ${fmtNum(avg)} tương tác">
+                  <div class="font-bold text-white">${fmtCompact(avg)}</div>
+                  <div class="text-[9px] text-slate-200/80">${cell.count} bài</div>
+                </td>`;
+              }).join('')}
+            </tr>`).join('')}
+          </tbody>
+        </table>`;
+
+      // 7. Hashtags
+      const avgWithTag = m.withHashtagCnt > 0 ? m.withHashtagEng / m.withHashtagCnt : 0;
+      const avgNoTag = m.noHashtagCnt > 0 ? m.noHashtagEng / m.noHashtagCnt : 0;
+      const tagLift = avgNoTag > 0 ? ((avgWithTag - avgNoTag) / avgNoTag) * 100 : 0;
+      document.getElementById('fpHashtagLiftBadge').textContent = m.withHashtagCnt > 0
+        ? `Có #tag (${m.withHashtagCnt}): ${fmtCompact(avgWithTag)} TB (${tagLift >= 0 ? '+' : ''}${tagLift.toFixed(0)}% vs không tag)`
+        : 'Page chưa dùng #hashtag';
+
+      document.getElementById('fpHashtagTableBody').innerHTML = m.hashtagRows.length > 0
+        ? m.hashtagRows.slice(0, 15).map((h) => `<tr class="hover:bg-slate-900/70">
+            <td class="p-2 font-semibold text-sky-300">${escapeHtml(h.tag)}</td>
+            <td class="p-2 text-right font-mono-num text-slate-300">${h.count}</td>
+            <td class="p-2 text-right font-mono-num font-bold text-white">${fmtNum(h.avgEng)}</td>
+            <td class="p-2 text-right font-mono-num text-emerald-300">${fmtNum(h.avgShare)}</td>
+          </tr>`).join('')
+        : '<tr><td colspan="4" class="p-4 text-center text-slate-500">Không phát hiện #hashtag trong các bài đã quét.</td></tr>';
+
+      // 8. Top 5 Winners & Top 5 Losers
+      const renderRankCard = (p, idx, isWin) => {
+        const cm = FP_CREATIVE_META[p.creativeType] || FP_CREATIVE_META.status;
+        const eng = totalEngage(p);
+        const effViews = effectiveViews(p);
+        return `<div class="p-2.5 rounded-xl bg-slate-950/75 border ${isWin ? 'border-emerald-500/25' : 'border-rose-500/20'} flex items-start justify-between gap-2.5">
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="font-mono-num font-extrabold ${isWin ? 'text-emerald-400' : 'text-rose-400'}">#${idx + 1}</span>
+              <span class="px-1.5 py-0.2 rounded border text-[10px] font-semibold ${cm.badgeClass}">${cm.short}</span>
+              ${p.isSharedPost ? '<span class="px-1.5 py-0.2 rounded bg-slate-800 border border-slate-600 text-slate-300 text-[10px]">↗️ Chia sẻ</span>' : ''}
+              <span class="px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 text-[10px]">${escapeHtml(p.pillar)}</span>
+              <span class="text-[10px] text-slate-500 font-mono-num">${formatDateVN(p.createdAt)}</span>
+            </div>
+            <div class="text-slate-200 line-clamp-2">${escapeHtml((p.caption || '(Không có caption)').slice(0, 130))}</div>
+          </div>
+          <div class="text-right shrink-0 font-mono-num">
+            <div class="font-extrabold ${isWin ? 'text-emerald-300' : 'text-rose-300'}">${fmtNum(eng)}</div>
+            <div class="text-[10px] text-slate-400">👍${fmtCompact(p.reactions)} 💬${fmtCompact(p.comments)} ↗${fmtCompact(p.shares)}</div>
+            ${effViews > 0 ? `<div class="text-[10px] text-amber-300">👁️ ${fmtCompact(effViews)} views</div>` : ''}
+            ${p.url ? `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener" class="text-[10px] text-sky-400 hover:underline">Mở bài ↗</a>` : ''}
+          </div>
+        </div>`;
+      };
+      document.getElementById('fpWinnersList').innerHTML = m.winners.map((p, i) => renderRankCard(p, i, true)).join('');
+      document.getElementById('fpLosersList').innerHTML = m.losers.map((p, i) => renderRankCard(p, i, false)).join('');
+
+      // 9. Render 4 Fanpage Charts
+      renderFanpageCharts(m);
+
+      // 10. Render Posts Table & Auto Report
+      renderFanpagePostsTable();
+      generateFanpageAuditReport(m);
+    }
+
+    function renderFanpageCharts(m) {
+      const darkGrid = 'rgba(148, 163, 184, 0.12)';
+      const tickColor = '#94a3b8';
+
+      // Chart 1: Creative Mix Doughnut
+      if (charts.fpCreativeMix) charts.fpCreativeMix.destroy();
+      charts.fpCreativeMix = new Chart(document.getElementById('chartFpCreativeMix').getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: m.creativeRows.map((c) => `${c.meta.short} (${c.count})`),
+          datasets: [{
+            data: m.creativeRows.map((c) => c.count),
+            backgroundColor: m.creativeRows.map((c) => c.meta.color),
+            borderColor: '#020617',
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'right', labels: { color: '#cbd5e1', font: { size: 11 } } } }
+        }
+      });
+
+      // Chart 2: Creative Performance Bar
+      if (charts.fpCreativePerf) charts.fpCreativePerf.destroy();
+      charts.fpCreativePerf = new Chart(document.getElementById('chartFpCreativePerf').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: m.creativeRows.map((c) => c.meta.short),
+          datasets: [
+            { label: 'TB Tương Tác', data: m.creativeRows.map((c) => Math.round(c.avgEng)), backgroundColor: '#d946ef', borderRadius: 6 },
+            { label: 'TB Shares', data: m.creativeRows.map((c) => Math.round(c.avgShare)), backgroundColor: '#10b981', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } },
+          scales: {
+            x: { ticks: { color: tickColor }, grid: { display: false } },
+            y: { ticks: { color: tickColor }, grid: { color: darkGrid } }
+          }
+        }
+      });
+
+      // Chart 2B: Content Pillar Mix Doughnut
+      const pillarPalette = ['#10b981', '#38bdf8', '#d946ef', '#f59e0b', '#6366f1', '#ec4899', '#14b8a6', '#f97316', '#a855f7', '#64748b'];
+      if (charts.fpPillarMix) charts.fpPillarMix.destroy();
+      charts.fpPillarMix = new Chart(document.getElementById('chartFpPillarMix').getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: m.pillarRows.map((p) => `${p.pillar.split('/')[0].trim()} (${p.count} • ${p.sharePct.toFixed(0)}%)`),
+          datasets: [{
+            data: m.pillarRows.map((p) => p.count),
+            backgroundColor: m.pillarRows.map((_, i) => pillarPalette[i % pillarPalette.length]),
+            borderColor: '#020617',
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'right', labels: { color: '#cbd5e1', font: { size: 10 }, boxWidth: 10 } } }
+        }
+      });
+
+      // Chart 2C: Content Pillar Performance Horizontal Bar (color-coded vs Page Avg)
+      if (charts.fpPillarPerf) charts.fpPillarPerf.destroy();
+      charts.fpPillarPerf = new Chart(document.getElementById('chartFpPillarPerf').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: m.pillarRows.map((p) => p.pillar),
+          datasets: [{
+            label: `TB Tương Tác / Bài (TB Page: ${fmtNum(m.avgEng)})`,
+            data: m.pillarRows.map((p) => Math.round(p.avgEng)),
+            backgroundColor: m.pillarRows.map((p) => p.liftPct >= 15 ? '#10b981' : (p.liftPct <= -15 ? '#f43f5e' : '#38bdf8')),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } },
+          scales: {
+            x: { ticks: { color: tickColor }, grid: { color: darkGrid } },
+            y: { ticks: { color: '#e2e8f0', font: { size: 10 } }, grid: { display: false } }
+          }
+        }
+      });
+
+      // Chart 2D: Caption Length Performance Bar
+      if (charts.fpCaptionLen) charts.fpCaptionLen.destroy();
+      const lenList = Object.values(m.lengthBuckets);
+      charts.fpCaptionLen = new Chart(document.getElementById('chartFpCaptionLen').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: lenList.map((b) => `${b.label} (${b.count})`),
+          datasets: [{
+            label: 'TB Tương Tác / Bài',
+            data: lenList.map((b) => b.count > 0 ? Math.round(b.engage / b.count) : 0),
+            backgroundColor: ['#38bdf8', '#10b981', '#a855f7', '#f59e0b'],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
+            y: { ticks: { color: tickColor }, grid: { color: darkGrid } }
+          }
+        }
+      });
+
+      // Chart 3: Chronological Engagement Trend Line
+      if (charts.fpTrendLine) charts.fpTrendLine.destroy();
+      const trendItems = m.datedPosts.length > 0
+        ? m.datedPosts
+        : [...fanpageData.posts].reverse().map((p, idx) => ({ post: p, dt: null, eng: totalEngage(p), idx: idx + 1 }));
+      charts.fpTrendLine = new Chart(document.getElementById('chartFpTrendLine').getContext('2d'), {
+        type: 'line',
+        data: {
+          labels: trendItems.map((x, i) => x.dt ? `${String(x.dt.getDate()).padStart(2, '0')}/${String(x.dt.getMonth() + 1).padStart(2, '0')}` : `#${i + 1}`),
+          datasets: [{
+            label: 'Tổng Tương Tác / Bài',
+            data: trendItems.map((x) => x.eng),
+            borderColor: '#38bdf8',
+            backgroundColor: 'rgba(56, 189, 248, 0.16)',
+            fill: true,
+            tension: 0.3,
+            pointRadius: 3.5,
+            pointBackgroundColor: '#d946ef'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } },
+          scales: {
+            x: { ticks: { color: tickColor, maxTicksLimit: 12 }, grid: { display: false } },
+            y: { ticks: { color: tickColor }, grid: { color: darkGrid } }
+          }
+        }
+      });
+
+      // Chart 4: Golden Hours Bar
+      if (charts.fpHoursBar) charts.fpHoursBar.destroy();
+      charts.fpHoursBar = new Chart(document.getElementById('chartFpHoursBar').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: m.hourBuckets.map((h) => `${String(h.hour).padStart(2, '0')}h`),
+          datasets: [{
+            label: 'TB Tương Tác',
+            data: m.hourBuckets.map((h) => h.count > 0 ? Math.round(h.engage / h.count) : 0),
+            backgroundColor: m.hourBuckets.map((h) => (m.bestHour && h.hour === m.bestHour.hour) ? '#f59e0b' : '#6366f1'),
+            borderRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
+            y: { ticks: { color: tickColor }, grid: { color: darkGrid } }
+          }
+        }
+      });
+    }
+
+    function renderFanpagePostsTable() {
+      const posts = fanpageData.posts || [];
+      const creativeFilter = document.getElementById('fpFilterCreative').value;
+      const pillarFilter = document.getElementById('fpFilterPillar').value;
+      const sortMode = document.getElementById('fpSortSelect').value;
+      const kw = (document.getElementById('fpFilterKeyword').value || '').trim().toLowerCase();
+
+      let list = posts.filter((p) => {
+        if (creativeFilter !== 'all' && p.creativeType !== creativeFilter) return false;
+        if (pillarFilter !== 'all' && p.pillar !== pillarFilter) return false;
+        if (kw && !(`${p.caption || ''} ${p.pillar || ''} ${p.url || ''}`).toLowerCase().includes(kw)) return false;
+        return true;
+      });
+
+      if (sortMode === 'newest') list.sort((a, b) => (b.createdTimeMs || 0) - (a.createdTimeMs || 0));
+      else if (sortMode === 'engage_desc') list.sort((a, b) => totalEngage(b) - totalEngage(a));
+      else if (sortMode === 'engage_asc') list.sort((a, b) => totalEngage(a) - totalEngage(b));
+      else if (sortMode === 'share_desc') list.sort((a, b) => b.shares - a.shares);
+      else if (sortMode === 'view_desc') list.sort((a, b) => b.viewVideo - a.viewVideo);
+
+      document.getElementById('fpTableFilterSummary').textContent = `Hiển thị ${list.length}/${posts.length} bài`;
+      const tbody = document.getElementById('fpPostsTableBody');
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="11" class="p-6 text-center text-slate-500">Không có bài viết nào khớp bộ lọc.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = list.map((p, idx) => {
+        const cm = FP_CREATIVE_META[p.creativeType] || FP_CREATIVE_META.status;
+        const eng = totalEngage(p);
+        const safeUrl = escapeHtml(p.url || '');
+        return `<tr class="hover:bg-slate-900/70">
+          <td class="p-2.5 font-mono-num text-slate-400">${idx + 1}</td>
+          <td class="p-2.5 whitespace-nowrap"><span class="px-2 py-0.5 rounded border text-[11px] font-semibold ${cm.badgeClass}">${cm.short}${p.creativeType === 'multi_photo' && p.mediaCount > 1 ? ` (${p.mediaCount})` : ''}</span></td>
+          <td class="p-2.5 whitespace-nowrap text-[11px] text-slate-300">${escapeHtml(p.pillar)}</td>
+          <td class="p-2.5 text-slate-200 max-w-[360px]"><div class="line-clamp-2">${escapeHtml(p.caption || '(Không có caption)')}</div></td>
+          <td class="p-2.5 whitespace-nowrap font-mono-num text-[11px] text-slate-400">${formatDateVN(p.createdAt)}</td>
+          <td class="p-2.5 text-right font-mono-num text-blue-300">${fmtNum(p.reactions)}</td>
+          <td class="p-2.5 text-right font-mono-num text-cyan-300">${fmtNum(p.comments)}</td>
+          <td class="p-2.5 text-right font-mono-num text-emerald-300">${fmtNum(p.shares)}</td>
+          <td class="p-2.5 text-right font-mono-num font-bold text-white">${fmtNum(eng)}</td>
+          <td class="p-2.5 text-right font-mono-num text-amber-300">${p.viewVideo > 0 ? fmtNum(p.viewVideo) : '—'}</td>
+          <td class="p-2.5 text-center whitespace-nowrap space-x-1.5">
+            ${p.url ? `<a href="${safeUrl}" target="_blank" rel="noopener" class="text-sky-400 hover:underline">Mở ↗</a>` : ''}
+            ${p.url ? `<button onclick="jumpToCommentsFromFanpage('${safeUrl.replace(/'/g, "\\'")}')" class="px-1.5 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-[10px] font-semibold" title="Chuyển sang Tab 4 để quét bình luận bài này">💬 Cmt</button>` : ''}
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function generateFanpageAuditReport(metricsOpt) {
+      const posts = fanpageData.posts || [];
+      if (posts.length === 0) return;
+      const m = metricsOpt || computeFanpageAnalytics(posts);
+      const info = fanpageData.pageInfo || { name: posts[0].pageName || 'Fanpage Facebook' };
+      const topC = m.creativeRows[0];
+      const lowC = m.creativeRows[m.creativeRows.length - 1];
+      const topPil = m.pillarRows[0];
+      const lowPil = m.pillarRows[m.pillarRows.length - 1];
+      const topTag = m.hashtagRows[0];
+      const ctaAvg = m.ctaStats.withCta.count > 0 ? m.ctaStats.withCta.engage / m.ctaStats.withCta.count : 0;
+      const noCtaAvg = m.ctaStats.noCta.count > 0 ? m.ctaStats.noCta.engage / m.ctaStats.noCta.count : 0;
+
+      const lines = [
+        `📊 BÁO CÁO AUDIT FANPAGE & ĐỀ XUẤT PHÁT TRIỂN — "${info.name}"`,
+        `• Quy mô mẫu: ${m.n} bài gần nhất (${m.dateRangeText}) | Điểm sức khoẻ Fanpage Karma: ${m.healthScore}/100 (Hạng ${m.grade}).`,
+        `• Tổng tương tác: ${fmtNum(m.totalEng)} (TB ${fmtNum(m.avgEng)}/bài • Median ${fmtNum(m.medianEng)}/bài) | React: ${fmtNum(m.totalReact)} • Comment: ${fmtNum(m.totalCmt)} (${m.cmtRatio.toFixed(1)}%) • Share: ${fmtNum(m.totalShare)} (${m.shareRatio.toFixed(1)}%) | View Video: ${fmtNum(m.totalVideoViews)}.`,
+        `• Nhịp độ đăng & Xu hướng: ${m.postsPerWeek.toFixed(1)} bài/tuần (${m.postsPerDay.toFixed(1)} bài/ngày) | Biến động nửa cuối kỳ so với đầu kỳ: ${m.trendPct >= 0 ? '+' : ''}${m.trendPct.toFixed(1)}%.`,
+        ``,
+        `🎨 1. PHÂN TÍCH ĐỊNH DẠNG CREATIVE:`,
+        `• Cơ cấu hiện tại: ${m.creativeRows.map((c) => `${c.meta.short}: ${c.count} bài (${c.sharePct.toFixed(0)}%)`).join(' • ')}.`,
+        topC ? `• Định dạng THẮNG THẾ NHẤT: ${topC.meta.label} — TB ${fmtNum(topC.avgEng)} tương tác/bài (${topC.liftPct >= 0 ? '+' : ''}${topC.liftPct.toFixed(0)}% so với TB Page, Share/React ${topC.shareToReact.toFixed(1)}%).` : '',
+        (lowC && lowC !== topC) ? `• Định dạng HIỆU QUẢ THẤP NHẤT: ${lowC.meta.label} — TB ${fmtNum(lowC.avgEng)} tương tác/bài (${lowC.liftPct.toFixed(0)}% so với TB Page).` : '',
+        ``,
+        `🧠 2. CREATIVE VỀ CHỦ ĐỀ GÌ CAO / THẤP (CONTENT PILLARS):`,
+        topPil ? `• Chủ đề bùng nổ nhất: ${topPil.pillar} (${topPil.count} bài • ${topPil.sharePct.toFixed(1)}% tỷ trọng • TB ${fmtNum(topPil.avgEng)} tương tác • ${topPil.liftPct >= 0 ? '+' : ''}${topPil.liftPct.toFixed(0)}% vs TB).` : '',
+        (lowPil && lowPil !== topPil) ? `• Chủ đề yếu cần làm mới góc tiếp cận: ${lowPil.pillar} (${lowPil.count} bài • TB ${fmtNum(lowPil.avgEng)} tương tác • ${lowPil.liftPct.toFixed(0)}% vs TB).` : '',
+        `• Độ dài Caption & CTA: Độ dài TB toàn kênh ${fmtNum(m.avgCaptionChars)} ký tự (~${fmtNum(m.avgCaptionWords)} từ) | Bài có CTA đạt TB ${fmtNum(ctaAvg)} tương tác vs ${fmtNum(noCtaAvg)} ở bài không có CTA.`,
+        (m.topicKeywords && m.topicKeywords.length > 0) ? `• Từ khoá chủ đề nổi bật: ${m.topicKeywords.slice(0, 6).map((k) => `${k.term} (${k.count} bài, TB ${fmtCompact(k.avgEng)})`).join(' • ')}.` : '',
+        ``,
+        `📅 3. TIMELINE AIR BÀI HIỆU QUẢ & #HASHTAG:`,
+        m.bestSlot ? `• Khung giờ vàng mạnh nhất: ${m.bestSlot.day} • ${m.bestSlot.slot} (TB ${fmtNum(m.bestSlot.avgEng)} tương tác/bài).` : '',
+        m.bestHour ? `• Giờ đỉnh điểm: ${String(m.bestHour.hour).padStart(2, '0')}:00 (TB ${fmtNum(m.bestHour.avgEng)} tương tác).` : '',
+        topTag ? `• #Hashtag nổi bật nhất: ${topTag.tag} (${topTag.count} bài • TB ${fmtNum(topTag.avgEng)} tương tác).` : `• Fanpage chưa khai thác đều #hashtag thương hiệu/ngách.`,
+        ``,
+        `🚀 4. ĐỀ XUẤT PHÁT TRIỂN FANPAGE 30 NGÀY TỚI:`,
+        topC ? `• [Creative Mix] Nâng tỷ trọng ${topC.meta.short} lên 45–55% lịch nội dung tháng tới; cắt giảm hoặc tái thiết kế hook 3 giây đầu cho định dạng ${lowC ? lowC.meta.short : 'yếu'}.` : '',
+        topPil ? `• [Content Pillar] Nhân bản series quanh chủ đề "${topPil.pillar}" thành tuyến bài định kỳ hàng tuần; lồng ghép câu hỏi mở / CTA cuối caption để nâng tỷ lệ Comment lên >5%.` : '',
+        m.bestSlot ? `• [Lịch Air Bài] Ưu tiên đẩy bài chủ lực vào ${m.bestSlot.day} (${m.bestSlot.slot}) và khung ${m.bestHour ? String(m.bestHour.hour).padStart(2, '0') + ':00' : '19:00–21:00'}, duy trì đều ${Math.max(5, Math.round(m.postsPerWeek))}–${Math.max(7, Math.round(m.postsPerWeek) + 2)} bài/tuần.` : '',
+        `• [Chuyển đổi & Viral] Gắn 2–4 #hashtag ngách nhất quán (1 brand tag + 2–3 topic tag) và thử nghiệm 1–2 bài Minigame/Checklist dễ lưu & dễ Share mỗi 2 tuần.`
+      ].filter(Boolean).join('\n');
+
+      document.getElementById('fanpageAuditReportBox').value = lines;
+    }
+
+    function exportFanpageCSV() {
+      if (!fanpageData.posts.length) return showToast('Chưa có dữ liệu Fanpage để xuất CSV!', true);
+      const header = ['STT', 'Fanpage', 'Creative', 'Chủ Đề', 'Ngày Air', 'Caption', 'Reactions', 'Comments', 'Shares', 'Tổng Tương Tác', 'View Video', 'Link'];
+      const rows = fanpageData.posts.map((p, i) => [
+        i + 1, p.pageName, p.creativeType, p.pillar, formatDateVN(p.createdAt),
+        (p.caption || '').replace(/\r?\n/g, ' '), p.reactions, p.comments, p.shares, totalEngage(p), p.viewVideo, p.url
+      ]);
+      const csv = [header, ...rows].map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      downloadFile(`fanpage-analytics-${Date.now()}.csv`, '\uFEFF' + csv, 'text/csv;charset=utf-8;');
+      showToast('📥 Đã xuất file CSV Fanpage Analytics!');
+    }
+
+    function exportFanpageXLS() {
+      if (!fanpageData.posts.length) return showToast('Chưa có dữ liệu Fanpage để xuất Excel!', true);
+      const m = computeFanpageAnalytics(fanpageData.posts);
+      const info = fanpageData.pageInfo || { name: 'Fanpage Facebook' };
+      const reportHtml = escapeHtml(document.getElementById('fanpageAuditReportBox').value || '').replace(/\n/g, '<br/>');
+      const creativeTrs = m.creativeRows.map((c) => `<tr><td>${escapeHtml(c.meta.label)}</td><td>${c.count}</td><td>${c.sharePct.toFixed(1)}%</td><td>${Math.round(c.avgReact)}</td><td>${Math.round(c.avgCmt)}</td><td>${Math.round(c.avgShare)}</td><td>${Math.round(c.avgEng)}</td><td>${Math.round(c.avgViews)}</td><td>${c.liftPct.toFixed(1)}%</td></tr>`).join('');
+      const pillarTrs = m.pillarRows.map((p) => `<tr><td>${escapeHtml(p.pillar)}</td><td>${p.count}</td><td>${p.sharePct.toFixed(1)}%</td><td>${Math.round(p.avgReact)}</td><td>${Math.round(p.avgCmt)}</td><td>${Math.round(p.avgShare)}</td><td>${Math.round(p.avgEng)}</td><td>${p.liftPct.toFixed(1)}%</td></tr>`).join('');
+      const postTrs = fanpageData.posts.map((p, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(p.creativeType)}</td><td>${escapeHtml(p.pillar)}</td><td>${escapeHtml(formatDateVN(p.createdAt))}</td><td>${escapeHtml(p.caption)}</td><td>${p.reactions}</td><td>${p.comments}</td><td>${p.shares}</td><td>${totalEngage(p)}</td><td>${p.viewVideo}</td><td>${escapeHtml(p.url)}</td></tr>`).join('');
+      const html = `<html><head><meta charset="UTF-8"/></head><body>
+        <h2>FANPAGE ANALYTICS REPORT — ${escapeHtml(info.name)}</h2>
+        <p>${reportHtml}</p>
+        <h3>PHÂN TÍCH CREATIVE</h3>
+        <table border="1"><tr><th>Creative</th><th>Số bài</th><th>Tỷ trọng</th><th>TB React</th><th>TB Cmt</th><th>TB Share</th><th>TB Tương Tác</th><th>TB View Video</th><th>So với TB Page</th></tr>${creativeTrs}</table>
+        <br/><h3>ĐÁNH GIÁ CHỦ ĐỀ BÀI VIẾT (CONTENT PILLARS)</h3>
+        <table border="1"><tr><th>Chủ đề</th><th>Số bài</th><th>Tỷ trọng</th><th>TB React</th><th>TB Cmt</th><th>TB Share</th><th>TB Tương Tác</th><th>Chênh lệch vs TB</th></tr>${pillarTrs}</table>
+        <br/><h3>CHI TIẾT ${fanpageData.posts.length} BÀI VIẾT</h3>
+        <table border="1"><tr><th>#</th><th>Creative</th><th>Chủ đề</th><th>Ngày Air</th><th>Caption</th><th>React</th><th>Cmt</th><th>Share</th><th>Tương tác</th><th>View Video</th><th>Link</th></tr>${postTrs}</table>
+      </body></html>`;
+      downloadFile(`fanpage-analytics-${Date.now()}.xls`, '\uFEFF' + html, 'application/vnd.ms-excel;charset=utf-8;');
+      showToast('📊 Đã xuất báo cáo Excel Fanpage Analytics (.XLS)!');
+    }
+
+    function exportFanpageJSON() {
+      if (!fanpageData.posts.length) return showToast('Chưa có dữ liệu Fanpage để xuất JSON!', true);
+      downloadFile(`fanpage-analytics-${Date.now()}.json`, JSON.stringify(fanpageData, null, 2), 'application/json;charset=utf-8;');
+      showToast('💾 Đã xuất file JSON Fanpage Analytics!');
+    }
+
+    function loadDemoFanpage() {
+      const now = Date.now();
+      const dayMs = 86400000;
+      const samples = [
+        { type: 'video', cap: '🔥 NÓNG: Review chi tiết 5 tính năng AI mới nhất giúp dân văn phòng tiết kiệm 3 giờ mỗi ngày! Bạn đã thử tính năng số 3 chưa? Comment bên dưới nhé #ReviewCongNghe #AITips #Productivity', r: 8420, c: 612, s: 1290, v: 245000, dAgo: 1, h: 20 },
+        { type: 'multi_photo', cap: '💡 Checklist 7 bước tối ưu Fanpage tăng tương tác tự nhiên 2026 (Lưu lại để áp dụng dần nhé!) #MarketingTips #SocialMedia #Checklist', r: 6150, c: 385, s: 940, v: 0, dAgo: 2, h: 19 },
+        { type: 'photo', cap: '😂 Đố vui cuối tuần: Nhìn hình đoán tên công cụ quen thuộc của dân content! Comment đáp án của bạn #GiaiTri #ContentCreator', r: 3280, c: 540, s: 120, v: 0, dAgo: 3, h: 21 },
+        { type: 'video', cap: '🎁 MINIGAME ĐẦU THÁNG: Dự đoán đúng lượt xem video này & tag 2 bạn để nhận bộ quà tặng công nghệ cực chất! #Minigame #Giveaway #QuaTang', r: 9600, c: 1840, s: 1520, v: 312000, dAgo: 4, h: 20 },
+        { type: 'link', cap: '📢 Thông báo cập nhật chính sách phân phối mới trên nền tảng năm 2026 — Đọc bài phân tích đầy đủ tại blog #TinTuc #CapNhat', r: 780, c: 42, s: 65, v: 0, dAgo: 5, h: 10 },
+        { type: 'multi_photo', cap: '💡 So sánh chi tiết 4 định dạng bài đăng Facebook: Photo vs Album vs Reels vs Link — Số liệu thực tế từ 500 bài viết #ReviewCongNghe #SocialMedia', r: 7240, c: 410, s: 1180, v: 0, dAgo: 6, h: 19 },
+        { type: 'status', cap: '❤️ Tâm sự nghề làm nội dung: Có những bài viết mất 5 tiếng chỉ được vài trăm like, nhưng lại giúp ích cho đúng người cần. Cảm ơn cộng đồng luôn đồng hành!', r: 2950, c: 285, s: 190, v: 0, dAgo: 7, h: 22 },
+        { type: 'video', cap: '🔥 Hướng dẫn 60 giây dựng video Reels giữ chân người xem ngay 3 giây đầu tiên! Lưu lại ngay #AITips #ReelsTips #ContentCreator', r: 7890, c: 495, s: 1410, v: 289000, dAgo: 8, h: 20 },
+        { type: 'photo', cap: '🏷️ Ưu đãi Flash Sale 40% khoá học phân tích dữ liệu Social Media — Chỉ áp dụng trong 48h! Inbox nhận voucher #UuDai #MarketingTips', r: 1120, c: 138, s: 48, v: 0, dAgo: 9, h: 11 },
+        { type: 'multi_photo', cap: '🔥 Bất ngờ với bộ ảnh hậu trường studio mới của team — Từ ý tưởng trên giấy đến sản phẩm hoàn thiện #CauChuyen #ContentCreator', r: 5340, c: 290, s: 410, v: 0, dAgo: 10, h: 18 },
+        { type: 'link', cap: '📢 Lịch phát sóng Workshop trực tuyến tuần này về đo lường hiệu quả quảng cáo — Đăng ký miễn phí tại link #SuKien #MarketingTips', r: 640, c: 35, s: 52, v: 0, dAgo: 11, h: 9 },
+        { type: 'video', cap: '💡 Bí quyết viết mở bài cuốn hút khiến người đọc không thể lướt qua — Kèm 3 ví dụ thực chiến #MarketingTips #ReelsTips', r: 6950, c: 420, s: 1050, v: 198000, dAgo: 12, h: 20 },
+        { type: 'photo', cap: '😂 Meme đầu tuần: Khi khách hàng bảo "sửa nhẹ một chút thôi em" lúc 17h55 chiều thứ 6... Tag đồng nghiệp vào đây! #GiaiTri #Meme', r: 5420, c: 680, s: 790, v: 0, dAgo: 13, h: 12 },
+        { type: 'multi_photo', cap: '💡 Top 6 công cụ miễn phí hỗ trợ thiết kế ảnh đa khung siêu nhanh cho Admin Fanpage #ReviewCongNghe #Checklist', r: 5890, c: 315, s: 880, v: 0, dAgo: 14, h: 19 },
+        { type: 'status', cap: 'Theo bạn khung giờ nào đăng bài trên Facebook hiệu quả nhất hiện nay? 12h trưa hay 20h tối? Comment chia sẻ kinh nghiệm nhé!', r: 2180, c: 430, s: 64, v: 0, dAgo: 15, h: 15 },
+        { type: 'video', cap: '🔥 Chính thức ra mắt bộ template báo cáo Fanpage Karma chuẩn agency — Xem hướng dẫn sử dụng chi tiết #ReviewCongNghe #SocialMedia', r: 8150, c: 560, s: 1340, v: 264000, dAgo: 16, h: 20 },
+        { type: 'photo', cap: '❤️ Câu chuyện truyền cảm hứng từ 1 bạn sinh viên xây kênh từ 0 lên 100K followers sau 4 tháng bền bỉ #CauChuyen', r: 4680, c: 245, s: 520, v: 0, dAgo: 17, h: 21 },
+        { type: 'link', cap: '🏷️ Tổng hợp Deal công cụ bản quyền giảm 30% tháng này cho team Marketing — Xem chi tiết link bên dưới #UuDai', r: 590, c: 28, s: 31, v: 0, dAgo: 18, h: 14 },
+        { type: 'multi_photo', cap: '💡 Hướng dẫn đọc hiểu 5 chỉ số cốt lõi: Reach, Engagement, Share Rate, Virality và Retention #MarketingTips #SocialMedia', r: 4980, c: 260, s: 740, v: 0, dAgo: 19, h: 19 },
+        { type: 'video', cap: '😂 Đu trend biến hình văn phòng mùa chạy deadline — Xem đến giây cuối mới thấy bất ngờ! #GiaiTri #ReelsTips', r: 6420, c: 510, s: 680, v: 215000, dAgo: 20, h: 20 },
+        { type: 'photo', cap: '📢 Thông báo mở đăng ký cộng đồng chia sẻ tài nguyên Social Data Analyst miễn phí #SuKien #SocialMedia', r: 1840, c: 195, s: 110, v: 0, dAgo: 21, h: 10 },
+        { type: 'multi_photo', cap: '💡 Phân tích case study chiến dịch viral đạt 2 triệu tiếp cận chỉ với 0 đồng ads — 5 bài học đắt giá #MarketingTips #Checklist', r: 6720, c: 390, s: 1120, v: 0, dAgo: 22, h: 19 },
+        { type: 'status', cap: 'Chúc cả nhà tuần mới thật nhiều năng lượng và chốt thật nhiều KPI xanh rực rỡ nhé!', r: 1290, c: 95, s: 22, v: 0, dAgo: 23, h: 8 },
+        { type: 'video', cap: '💡 Mẹo tối ưu âm thanh và phụ đề giúp tăng 2x thời gian xem trung bình trên Facebook Reels #ReelsTips #AITips', r: 5740, c: 310, s: 820, v: 176000, dAgo: 24, h: 20 },
+        { type: 'photo', cap: '🏷️ Combo bộ tài liệu Content Calendar + Prompt AI giảm 50% duy nhất hôm nay — Inbox chốt đơn #UuDai', r: 980, c: 112, s: 39, v: 0, dAgo: 25, h: 16 },
+        { type: 'multi_photo', cap: '🔥 Cập nhật giao diện mới nhất của nền tảng và 3 thay đổi Admin cần biết ngay #TinTuc #CapNhat', r: 4250, c: 230, s: 490, v: 0, dAgo: 26, h: 18 },
+        { type: 'link', cap: '📢 Đọc báo cáo xu hướng tiêu dùng số quý mới nhất tại website chính thức #TinTuc', r: 520, c: 19, s: 28, v: 0, dAgo: 27, h: 11 },
+        { type: 'video', cap: '❤️ Hành trình 1 năm xây dựng cộng đồng từ những bài viết đầu tiên — Cảm ơn 150.000 người theo dõi! #CauChuyen', r: 6180, c: 480, s: 610, v: 184000, dAgo: 28, h: 20 },
+        { type: 'photo', cap: '😂 Cuối tháng nhìn ví tiền mà cạn lời — Anh em team nào giống mình comment điểm danh! #GiaiTri #Meme', r: 4120, c: 520, s: 430, v: 0, dAgo: 29, h: 12 },
+        { type: 'multi_photo', cap: '💡 Review 5 cuốn sách gối đầu giường cho người làm Branding & Content Marketing #ReviewCongNghe #Checklist', r: 4860, c: 215, s: 690, v: 0, dAgo: 30, h: 19 }
+      ];
+
+      fanpageData = {
+        pageInfo: {
+          name: 'Social Growth Lab VN (Demo)',
+          url: 'https://www.facebook.com/socialgrowthlab.demo',
+          followersCount: 158400,
+          followersText: '158,4K người theo dõi',
+          likesCount: 142000,
+          scannedAt: new Date().toISOString()
+        },
+        posts: samples.map((s, idx) => {
+          const dt = new Date(now - s.dAgo * dayMs);
+          dt.setHours(s.h, (idx * 7) % 55, 0, 0);
+          return normalizeFanpagePost({
+            url: `https://www.facebook.com/socialgrowthlab.demo/posts/pfbidDemo${1000 + idx}`,
+            pageName: 'Social Growth Lab VN (Demo)',
+            creativeType: s.type,
+            mediaCount: s.type === 'multi_photo' ? 5 : (s.type === 'photo' || s.type === 'video' ? 1 : 0),
+            caption: s.cap,
+            reactions: s.r,
+            reactionBreakdown: {
+              like: Math.round(s.r * 0.58),
+              love: Math.round(s.r * 0.24),
+              haha: Math.round(s.r * 0.11),
+              care: Math.round(s.r * 0.04),
+              wow: Math.round(s.r * 0.02),
+              sad: Math.round(s.r * 0.005),
+              angry: Math.round(s.r * 0.005)
+            },
+            comments: s.c,
+            shares: s.s,
+            viewVideo: s.v,
+            createdTimeMs: dt.getTime(),
+            createdAt: dt.toISOString(),
+            source: 'demo-fanpage'
+          }, idx + 1);
+        })
+      };
+      document.getElementById('fanpageUrlInput').value = fanpageData.pageInfo.url;
+      saveFanpageState();
+      renderFanpageView();
+      showToast('🎯 Đã tải Fanpage Demo 30 bài (đủ 5 loại Creative, Content Pillars, Heatmap & Báo cáo)!');
+    }
+
     // ==================== BOOTSTRAP ====================
     window.addEventListener('DOMContentLoaded', function () {
       loadSavedState();
       updateUrlCounter();
       renderAll();
       renderCommentsView();
+      renderFanpageView();
       pingExtension(false);
     });
   </script>
