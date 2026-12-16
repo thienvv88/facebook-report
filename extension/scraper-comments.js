@@ -56,24 +56,27 @@
   function triggerRealisticClick(el) {
     if (!el) return;
     try { el.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) {}
+    try { if (typeof el.focus === 'function') el.focus({ preventScroll: true }); } catch (e) {}
+    const ptrOpts = { bubbles: true, cancelable: true, view: window, button: 0, buttons: 1, pointerType: 'mouse', isPrimary: true };
+    const mouseOpts = { bubbles: true, cancelable: true, view: window, button: 0, buttons: 1 };
     try {
       if (typeof PointerEvent === 'function') {
-        el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, view: window }));
+        el.dispatchEvent(new PointerEvent('pointerdown', ptrOpts));
       }
     } catch (e) {}
     try {
       if (typeof MouseEvent === 'function') {
-        el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, view: window }));
+        el.dispatchEvent(new MouseEvent('mousedown', mouseOpts));
       }
     } catch (e) {}
     try {
       if (typeof PointerEvent === 'function') {
-        el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, view: window }));
+        el.dispatchEvent(new PointerEvent('pointerup', Object.assign({}, ptrOpts, { buttons: 0 })));
       }
     } catch (e) {}
     try {
       if (typeof MouseEvent === 'function') {
-        el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, view: window }));
+        el.dispatchEvent(new MouseEvent('mouseup', Object.assign({}, mouseOpts, { buttons: 0 })));
       }
     } catch (e) {}
     try { el.click(); } catch (e) {}
@@ -84,20 +87,42 @@
     return !!dlg.querySelector('form[action*="login"], input[name="email"], input[name="pass"]');
   }
 
-  function isCommentArticle(el, mainPostArticle) {
+  function isVideoOrLivePage() {
+    const href = location.href || '';
+    if (/\/(?:videos|reel|watch|live)\b|[?&]v=\d+/i.test(href)) return true;
+    return !!document.querySelector('video');
+  }
+
+  function isCommentArticle(el, mainPostArticle, allowComplementary) {
     if (!el || el === mainPostArticle) return false;
     if (el.getAttribute && el.getAttribute('role') !== 'article') return false;
-    if (el.closest('aside, [role="complementary"]')) return false;
+    if (el.closest('[role="navigation"], [role="banner"]')) return false;
     const dlg = el.closest('[role="dialog"]');
     if (dlg && isLoginDialog(dlg)) return false;
 
     const aria = (el.getAttribute && el.getAttribute('aria-label')) || '';
-    if (/^(?:comment|reply|bình luận|phản hồi|trả lời|câu trả lời)\b/i.test(aria.trim())) {
+    const isExplicitCommentAria = /^(?:comment|reply|bình luận|phản hồi|trả lời|câu trả lời)\b/i.test(aria.trim());
+
+    if (el.closest('aside, [role="complementary"]') && !allowComplementary && !isExplicitCommentAria) {
+      return false;
+    }
+
+    if (isExplicitCommentAria) {
       return true;
     }
 
     if (mainPostArticle && mainPostArticle.contains(el) && el.querySelector('a[href*="comment_id="]')) {
       return true;
+    }
+
+    if (!mainPostArticle && (allowComplementary || isVideoOrLivePage())) {
+      if (el.querySelector('a[href*="comment_id="], a[href*="reply_comment_id="]')) {
+        if (el.querySelector('[contenteditable="true"], [role="textbox"]')) return false;
+        const hasSectionCtrl = Array.from(el.querySelectorAll('[role="button"], button, [tabindex="0"]')).some((b) =>
+          /^(?:chia sẻ|share|ẩn bình luận|hide comments|phù hợp nhất|most relevant|tất cả bình luận|all comments|bình luận trực tiếp|live comments?|xem thêm bình luận|view more comments)$/i.test(getButtonLabel(b))
+        );
+        if (!hasSectionCtrl) return true;
+      }
     }
     return false;
   }
@@ -128,60 +153,270 @@
     }
   }
 
+  function findLowestCommonAncestor(els) {
+    if (!Array.isArray(els) || els.length === 0) return null;
+    if (els.length === 1) return els[0].parentElement || els[0];
+    let cur = els[0].parentElement || els[0];
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      if (els.every((el) => cur.contains(el))) return cur;
+      cur = cur.parentElement;
+    }
+    return document.body;
+  }
+
+  function containsMainVideoPlayer(el) {
+    if (!el || !el.querySelectorAll) return false;
+    const vids = el.querySelectorAll('video');
+    for (const v of vids) {
+      try {
+        const r = v.getBoundingClientRect();
+        if (r && (r.width >= 220 || r.height >= 160)) return true;
+      } catch (e) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  const INTERACTIVE_CTRL_SEL = '[role="button"], button, [aria-haspopup="menu"], [aria-haspopup="listbox"], [tabindex="0"]';
+  const COMMENT_ANCHOR_RE = /(?:most relevant|top comments|all comments|live comments?|live chat|phù hợp nhất|tất cả bình luận|bình luận trực tiếp|trò chuyện trực tiếp|xem thêm bình luận|view more comments|ẩn bình luận|hide comments|xem\s+\d*\s*phản hồi|view\s+\d*\s*repl)/i;
+
+  function queryInteractiveControls(rootEl) {
+    if (!rootEl || !rootEl.querySelectorAll) return [];
+    const raw = Array.from(rootEl.querySelectorAll(INTERACTIVE_CTRL_SEL)).filter((el) => {
+      const tag = el.tagName ? el.tagName.toUpperCase() : '';
+      if (tag === 'A' || tag === 'INPUT' || tag === 'TEXTAREA') return false;
+      if (el.getAttribute('contenteditable') === 'true' || el.getAttribute('role') === 'textbox') return false;
+      return true;
+    });
+    return raw;
+  }
+
+  function findVisibleCommentControlAnchors(rootEl, excludeEl) {
+    const controls = queryInteractiveControls(rootEl || document);
+    const matched = [];
+    for (const b of controls) {
+      if (excludeEl && excludeEl.contains(b)) continue;
+      if (b.closest('[role="navigation"], [role="banner"]')) continue;
+      const dlg = b.closest('[role="dialog"]');
+      if (dlg && isLoginDialog(dlg)) continue;
+      if (!isElementVisible(b)) continue;
+      const lbl = getButtonLabel(b);
+      if (!lbl || lbl.length > 140) continue;
+      if (COMMENT_ANCHOR_RE.test(lbl)) {
+        matched.push(b);
+      }
+    }
+    // Keep innermost matching controls so giant wrapper divs do not pollute LCA
+    return matched.filter((el) => !matched.some((other) => other !== el && el.contains(other)));
+  }
+
+  function findVideoOrLiveCommentScope(mainEl) {
+    const allDocComments = Array.from(document.querySelectorAll('[role="article"]')).filter((el) => {
+      const dlg = el.closest('[role="dialog"]');
+      if (dlg && isLoginDialog(dlg)) return false;
+      if (el.closest('[role="navigation"], [role="banner"]')) return false;
+      return isCommentArticle(el, null, true);
+    });
+
+    const allControlAnchors = findVisibleCommentControlAnchors(document, null);
+
+    // Prefer anchors outside [role="main"] when [role="main"] is below the video (Related Reels/Videos)
+    const outsideMainComments = mainEl ? allDocComments.filter((el) => !mainEl.contains(el)) : allDocComments;
+    const outsideMainControls = mainEl ? allControlAnchors.filter((el) => !mainEl.contains(el)) : allControlAnchors;
+
+    const targetAnchors = (outsideMainComments.length > 0 || outsideMainControls.length > 0)
+      ? [...outsideMainComments, ...outsideMainControls]
+      : [...allDocComments, ...allControlAnchors];
+
+    if (targetAnchors.length > 0) {
+      const lca = findLowestCommonAncestor(targetAnchors);
+      if (lca && lca !== document.body && lca !== document.documentElement) {
+        const lcaInsideMain = !!(mainEl && mainEl.contains(lca));
+        let best = lca;
+        let cur = lca.parentElement;
+        let hops = 0;
+        while (cur && cur !== document.body && cur !== document.documentElement && hops < 12) {
+          hops++;
+          if (!lcaInsideMain && mainEl && cur.contains(mainEl)) break;
+          if (cur.querySelector('[role="banner"], [role="navigation"]')) break;
+          if (cur.querySelector('form[action*="login"], input[name="email"], input[name="pass"]')) break;
+          if (containsMainVideoPlayer(cur)) break;
+          best = cur;
+          if (cur.getAttribute && cur.getAttribute('role') === 'complementary') break;
+          cur = cur.parentElement;
+        }
+        return { scope: best, mainPostArticle: null, scopeTag: 'video-live-sidebar' };
+      }
+    }
+
+    // Fallback for video/livestream pages before comments hydrate or when comments are empty/collapsed
+    if (isVideoOrLivePage()) {
+      const comps = Array.from(document.querySelectorAll('[role="complementary"]')).filter(
+        (c) => isElementVisible(c) && !containsMainVideoPlayer(c)
+      );
+      for (const comp of comps) {
+        if (hasCommentControlsInside(comp) || comp.querySelector('[contenteditable="true"], [role="textbox"]')) {
+          return { scope: comp, mainPostArticle: null, scopeTag: 'video-complementary' };
+        }
+      }
+      if (comps.length > 0) {
+        return { scope: comps[0], mainPostArticle: null, scopeTag: 'video-complementary' };
+      }
+    }
+
+    return null;
+  }
+
+  function hasCommentControlsInside(el) {
+    if (!el || !el.querySelectorAll) return false;
+    const btns = queryInteractiveControls(el);
+    for (const b of btns) {
+      if (b.closest('[role="navigation"], [role="banner"]')) continue;
+      if (!isElementVisible(b)) continue;
+      const lbl = getButtonLabel(b);
+      if (!lbl || lbl.length > 140) continue;
+      if (COMMENT_ANCHOR_RE.test(lbl)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function isNonContentDialog(dlg) {
+    if (!dlg || isLoginDialog(dlg)) return true;
+    if (!isElementVisible(dlg)) return true;
+    const aria = (dlg.getAttribute('aria-label') || '').trim();
+    if (/(?:messenger|notifications?|thông báo|đoạn chat|tin nhắn|chat with|nhắn tin)/i.test(aria)) {
+      return true;
+    }
+    try {
+      const r = dlg.getBoundingClientRect();
+      if (r && (r.width < 220 || r.height < 180)) return true;
+    } catch (e) {}
+    return false;
+  }
+
   function findScopeInfo() {
+    let weakDialogFallback = null;
     const dialogs = Array.from(document.querySelectorAll('[role="dialog"]'));
     for (let i = dialogs.length - 1; i >= 0; i--) {
       const dlg = dialogs[i];
-      if (isLoginDialog(dlg)) continue;
-      const hasComments = Array.from(dlg.querySelectorAll('[role="article"]')).some((a) => isCommentArticle(a, null));
-      if (hasComments || dlg.querySelector('[role="article"]')) {
-        const topArt = dlg.querySelector('[role="article"]');
-        if (topArt && !isCommentArticle(topArt, null)) {
-          return { scope: topArt, mainPostArticle: topArt, scopeTag: 'dialog-article' };
+      if (isNonContentDialog(dlg)) continue;
+
+      // 1. Verified [role="complementary"] comment sidebar inside a Theater dialog
+      const comps = Array.from(dlg.querySelectorAll('[role="complementary"]')).filter((c) => isElementVisible(c));
+      for (const comp of comps) {
+        const compHasComments = Array.from(comp.querySelectorAll('[role="article"]')).some((a) => isCommentArticle(a, null, true));
+        const compHasControls = hasCommentControlsInside(comp);
+        if (compHasComments || compHasControls) {
+          return { scope: comp, mainPostArticle: null, scopeTag: 'dialog-complementary' };
+        }
+      }
+
+      const dlgArticles = Array.from(dlg.querySelectorAll('[role="article"]'));
+      const dlgComments = dlgArticles.filter((a) => isCommentArticle(a, null, true));
+      const dlgHasControls = hasCommentControlsInside(dlg);
+
+      // 2. ONLY accept dialog immediately if it ACTUALLY contains comments or comment controls
+      if (dlgComments.length > 0 || dlgHasControls) {
+        const topArt = dlgArticles.find((a) => !isCommentArticle(a, null, true)) || null;
+        if (topArt) {
+          const topContainsAllComments = dlgComments.length > 0 && dlgComments.every((c) => topArt.contains(c));
+          const topHasControls = hasCommentControlsInside(topArt);
+          if (topContainsAllComments && (!dlgHasControls || topHasControls)) {
+            return { scope: topArt, mainPostArticle: topArt, scopeTag: 'dialog-article' };
+          }
         }
         return { scope: dlg, mainPostArticle: null, scopeTag: 'dialog' };
       }
-    }
 
-    const main = document.querySelector('[role="main"]') || document.body;
-    if (!main) return { scope: document.body, mainPostArticle: null, scopeTag: 'body' };
-
-    const articles = Array.from(main.querySelectorAll('[role="article"]'));
-    let firstTopPost = null;
-    for (const art of articles) {
-      if (art.closest('aside, [role="complementary"]')) continue;
-      if (isCommentArticle(art, null)) continue;
-      const parentArt = art.parentElement ? art.parentElement.closest('[role="article"]') : null;
-      if (parentArt) continue;
-      firstTopPost = art;
-      break;
-    }
-
-    if (firstTopPost) {
-      const innerComments = Array.from(firstTopPost.querySelectorAll('[role="article"]')).filter((el) =>
-        isCommentArticle(el, firstTopPost)
-      );
-      if (innerComments.length > 0) {
-        return { scope: firstTopPost, mainPostArticle: firstTopPost, scopeTag: 'main-post-article' };
+      // 3. Save control-less dialog only as a weak fallback (do NOT let it shadow the real comment sidebar!)
+      if (!weakDialogFallback && dlgArticles.length > 0) {
+        const topArt = dlgArticles[0];
+        weakDialogFallback = { scope: topArt, mainPostArticle: topArt, scopeTag: 'dialog-article' };
       }
-      const parent = firstTopPost.parentElement;
-      if (parent && parent !== main) {
-        const topArticlesInParent = Array.from(parent.querySelectorAll('[role="article"]')).filter(
-          (a) => !isCommentArticle(a, firstTopPost) && (!a.parentElement || !a.parentElement.closest('[role="article"]'))
-        );
-        if (topArticlesInParent.length <= 1) {
-          return { scope: parent, mainPostArticle: firstTopPost, scopeTag: 'post-parent-wrapper' };
+    }
+
+    const main = document.querySelector('[role="main"]');
+
+    // On Video/Livestream pages, check verified [role="complementary"] or global comment/control anchors FIRST
+    if (isVideoOrLivePage()) {
+      const globalComps = Array.from(document.querySelectorAll('[role="complementary"]')).filter(
+        (c) => isElementVisible(c) && !containsMainVideoPlayer(c)
+      );
+      for (const comp of globalComps) {
+        const compHasComments = Array.from(comp.querySelectorAll('[role="article"]')).some((a) => isCommentArticle(a, null, true));
+        const compHasControls = hasCommentControlsInside(comp);
+        if (compHasComments || compHasControls) {
+          return { scope: comp, mainPostArticle: null, scopeTag: 'video-complementary' };
         }
       }
-      return { scope: firstTopPost, mainPostArticle: firstTopPost, scopeTag: 'main-post-article' };
+
+      const liveSidebarScope = findVideoOrLiveCommentScope(main);
+      if (liveSidebarScope) return liveSidebarScope;
     }
 
-    return { scope: main, mainPostArticle: null, scopeTag: 'main' };
+    if (main) {
+      const articles = Array.from(main.querySelectorAll('[role="article"]'));
+      const mainHasComments = articles.some((art) => isCommentArticle(art, null, false));
+
+      let firstTopPost = null;
+      for (const art of articles) {
+        if (art.closest('aside, [role="complementary"]')) continue;
+        if (isCommentArticle(art, null, false)) continue;
+        const parentArt = art.parentElement ? art.parentElement.closest('[role="article"]') : null;
+        if (parentArt) continue;
+        firstTopPost = art;
+        break;
+      }
+
+      if (firstTopPost) {
+        const innerComments = Array.from(firstTopPost.querySelectorAll('[role="article"]')).filter((el) =>
+          isCommentArticle(el, firstTopPost, false)
+        );
+        if (innerComments.length > 0) {
+          return { scope: firstTopPost, mainPostArticle: firstTopPost, scopeTag: 'main-post-article' };
+        }
+        const parent = firstTopPost.parentElement;
+        if (parent && parent !== main) {
+          const topArticlesInParent = Array.from(parent.querySelectorAll('[role="article"]')).filter(
+            (a) => !isCommentArticle(a, firstTopPost, false) && (!a.parentElement || !a.parentElement.closest('[role="article"]'))
+          );
+          if (topArticlesInParent.length <= 1) {
+            return { scope: parent, mainPostArticle: firstTopPost, scopeTag: 'post-parent-wrapper' };
+          }
+        }
+        if (mainHasComments || !isVideoOrLivePage()) {
+          return { scope: firstTopPost, mainPostArticle: firstTopPost, scopeTag: 'main-post-article' };
+        }
+      }
+
+      if (!mainHasComments) {
+        const liveSidebarScope = findVideoOrLiveCommentScope(main);
+        if (liveSidebarScope) return liveSidebarScope;
+      }
+
+      return { scope: main, mainPostArticle: null, scopeTag: 'main' };
+    }
+
+    const fallbackLiveScope = findVideoOrLiveCommentScope(null);
+    if (fallbackLiveScope) return fallbackLiveScope;
+
+    if (weakDialogFallback) return weakDialogFallback;
+
+    return { scope: document.body, mainPostArticle: null, scopeTag: 'body' };
   }
 
   function isInsideScopeOnly(el, scope, mainPostArticle) {
     if (!el || !scope || !scope.contains(el)) return false;
-    if (el.closest('aside, [role="complementary"]')) return false;
+    const scopeInComp = !!(scope.closest && scope.closest('aside, [role="complementary"]'));
+    const scopeIsDialog = !!(scope.getAttribute && scope.getAttribute('role') === 'dialog');
+    if (!scopeInComp && !scopeIsDialog && !isVideoOrLivePage() && el.closest('aside, [role="complementary"]')) {
+      return false;
+    }
+    const scopeInNav = !!(scope.closest && scope.closest('[role="navigation"], [role="banner"]'));
+    if (!scopeInNav && el.closest('[role="navigation"], [role="banner"]')) return false;
     const dlg = el.closest('[role="dialog"]');
     if (dlg && isLoginDialog(dlg)) return false;
     if (mainPostArticle) {
@@ -191,7 +426,7 @@
           cur !== mainPostArticle &&
           cur.getAttribute &&
           cur.getAttribute('role') === 'article' &&
-          !isCommentArticle(cur, mainPostArticle)
+          !isCommentArticle(cur, mainPostArticle, scopeInComp || scopeIsDialog)
         ) {
           return false;
         }
@@ -203,6 +438,10 @@
 
   function getControlSearchRoot(scope, mainPostArticle) {
     if (!scope) return document.body;
+    // Keep tight complementary sidebar scope in Tahoe Video/Livestream/Photo Theater modals
+    if (scope.closest && scope.closest('aside, [role="complementary"]')) {
+      return scope;
+    }
     const dlg = scope.getAttribute && scope.getAttribute('role') === 'dialog'
       ? scope
       : (scope.closest ? scope.closest('[role="dialog"]') : null);
@@ -211,7 +450,7 @@
     }
     if (mainPostArticle && scope === mainPostArticle && scope.parentElement && scope.parentElement !== document.body) {
       const topOthers = Array.from(scope.parentElement.querySelectorAll('[role="article"]')).filter(
-        (a) => a !== mainPostArticle && !isCommentArticle(a, mainPostArticle) && (!a.parentElement || !a.parentElement.closest('[role="article"]'))
+        (a) => a !== mainPostArticle && !isCommentArticle(a, mainPostArticle, false) && (!a.parentElement || !a.parentElement.closest('[role="article"]'))
       );
       if (topOthers.length === 0) {
         return scope.parentElement;
@@ -224,10 +463,56 @@
     return isInsideScopeOnly(el, root, mainPostArticle);
   }
 
+  function getTahoeFallbackCommentNodes(scope, mainPostArticle) {
+    if (!scope || !isVideoOrLivePage()) return [];
+    const replyBtns = Array.from(scope.querySelectorAll('[role="button"], button, span[role="button"]')).filter((b) => {
+      if (!isInsideScopeOnly(b, scope, mainPostArticle)) return false;
+      if (!isElementVisible(b)) return false;
+      const lbl = getButtonLabel(b);
+      return /^(?:trả lời|reply)$/i.test(lbl);
+    });
+    if (replyBtns.length === 0) return [];
+
+    const cards = [];
+    const seen = new Set();
+    for (const rBtn of replyBtns) {
+      let cur = rBtn.parentElement;
+      let chosen = null;
+      let hops = 0;
+      while (cur && cur !== scope && cur !== document.body && hops < 7) {
+        hops++;
+        // Stop before a container that holds multiple sibling Reply buttons or the main post's Share button
+        const nestedReplies = Array.from(cur.querySelectorAll('[role="button"], button, span[role="button"]')).filter((b) =>
+          /^(?:trả lời|reply)$/i.test(getButtonLabel(b))
+        );
+        if (nestedReplies.length > 1) break;
+        const hasPostAction = Array.from(cur.querySelectorAll('[role="button"], button')).some((b) =>
+          /^(?:chia sẻ|share|ẩn bình luận|hide comments|phù hợp nhất|most relevant|tất cả bình luận|all comments)$/i.test(getButtonLabel(b))
+        );
+        if (hasPostAction) break;
+
+        const hasAuthorOrAvatar = !!(cur.querySelector('a[href], svg image, img'));
+        const hasText = !!(cur.querySelector('[dir="auto"]'));
+        if (hasAuthorOrAvatar && hasText) {
+          chosen = cur;
+        }
+        cur = cur.parentElement;
+      }
+      if (chosen && !seen.has(chosen)) {
+        seen.add(chosen);
+        cards.push(chosen);
+      }
+    }
+    return cards;
+  }
+
   function getCommentArticles(scope, mainPostArticle) {
-    return Array.from(scope.querySelectorAll('[role="article"]')).filter(
-      (el) => isInsideScopeOnly(el, scope, mainPostArticle) && isCommentArticle(el, mainPostArticle)
+    const allowComp = !!(scope && ((scope.getAttribute && scope.getAttribute('role') === 'complementary') || (scope.closest && scope.closest('aside, [role="complementary"]')) || (scope.getAttribute && scope.getAttribute('role') === 'dialog') || isVideoOrLivePage()));
+    const standard = Array.from(scope.querySelectorAll('[role="article"]')).filter(
+      (el) => isInsideScopeOnly(el, scope, mainPostArticle) && isCommentArticle(el, mainPostArticle, allowComp)
     );
+    if (standard.length > 0) return standard;
+    return getTahoeFallbackCommentNodes(scope, mainPostArticle);
   }
 
   function getButtonLabel(btn) {
@@ -244,13 +529,13 @@
     const tokens = [];
     const pfbid = urlStr.match(/pfbid[A-Za-z0-9]+/);
     if (pfbid) tokens.push(pfbid[0]);
-    const idMatch = urlStr.match(/\/(?:posts|reel|videos)\/(\d+)|[?&](?:multi_permalinks|fbid|story_fbid|v)=(\d+)/i);
+    const idMatch = urlStr.match(/\/(?:posts|reel|videos|live)\/(\d+)|[?&](?:multi_permalinks|fbid|story_fbid|v)=(\d+)/i);
     if (idMatch) tokens.push(idMatch[1] || idMatch[2]);
 
     const scripts = Array.from(document.querySelectorAll('script[type="application/json"]'));
     for (const sc of scripts) {
       const raw = sc.textContent || '';
-      if (!raw || raw.length > 600000) continue;
+      if (!raw || raw.length > 900000) continue;
       if (!/(?:total_comment_count|comment_rendering_instance|comment_count)/i.test(raw)) continue;
       if (tokens.length > 0 && !tokens.some((tok) => raw.includes(tok))) continue;
       const m = raw.match(/"total_comment_count"\s*:\s*(\d+)|"comment_rendering_instance"\s*:\s*\{[^}]*"total_count"\s*:\s*(\d+)/);
@@ -262,12 +547,12 @@
       }
     }
 
-    // 2. Check visible UFI comment count buttons inside searchRoot
+    // 2. Check visible UFI comment count buttons & "2 of 8" pagination counters inside searchRoot
     const btns = Array.from((searchRoot || document).querySelectorAll('[role="button"], button, span[role="button"]'));
     for (const btn of btns) {
       if (searchRoot && !isInsideAllowedRoot(btn, searchRoot, mainPostArticle)) continue;
       const cmtArt = btn.closest('[role="article"]');
-      if (cmtArt && isCommentArticle(cmtArt, mainPostArticle)) continue;
+      if (cmtArt && isCommentArticle(cmtArt, mainPostArticle, true)) continue;
       const txt = (btn.textContent || '').replace(/\s+/g, ' ').trim();
       const aria = (btn.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
 
@@ -282,11 +567,56 @@
       }
     }
 
+    if (searchRoot) {
+      const spans = Array.from(searchRoot.querySelectorAll('span'));
+      for (const sp of spans) {
+        if (!isInsideAllowedRoot(sp, searchRoot, mainPostArticle)) continue;
+        const cmtArt = sp.closest('[role="article"]');
+        if (cmtArt && isCommentArticle(cmtArt, mainPostArticle, true)) continue;
+        const t = (sp.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!t || t.length > 32) continue;
+        const mOf = t.match(/^[\d.,]+\s*(?:of|trên|\/)\s*([\d.,]+\s*(?:k|m|b|n|tr|nghìn|triệu)?)$/i);
+        if (mOf) {
+          const val = parseCompactNumber(mOf[1]);
+          if (val > best && val <= 5000000) best = val;
+        }
+      }
+    }
+
+    // 3. On video/livestream pages, the "8 comments" indicator sits below the video player outside the right sidebar
+    if (best === 0 && isVideoOrLivePage()) {
+      const mainEl = document.querySelector('[role="main"]');
+      const globalBtns = Array.from(document.querySelectorAll('[role="button"], button, span[role="button"]'));
+      for (const btn of globalBtns) {
+        if (mainEl && mainEl.contains(btn)) continue;
+        if (btn.closest('[role="navigation"], [role="banner"]')) continue;
+        const dlg = btn.closest('[role="dialog"]');
+        if (dlg && isLoginDialog(dlg)) continue;
+        const cmtArt = btn.closest('[role="article"]');
+        if (cmtArt && isCommentArticle(cmtArt, mainPostArticle, true)) continue;
+        const txt = (btn.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!txt || txt.length > 60) continue;
+        const m = txt.match(/^([\d.,]+\s*(?:k|m|b|n|tr|nghìn|triệu)?)\s+(?:comments?|bình luận)$/i);
+        if (m) {
+          const val = parseCompactNumber(m[1]);
+          if (val > best && val <= 5000000) best = val;
+        }
+      }
+    }
+
     return best;
   }
 
   async function tryOpenCommentsIfZero(scope, mainPostArticle, searchRoot) {
     if (getCommentArticles(scope, mainPostArticle).length > 0) return;
+
+    // If comments already exist elsewhere (e.g. video sidebar outside [role="main"]), do not click triggers that may pop login modals
+    const anyDocComments = Array.from(document.querySelectorAll('[role="article"]')).some((el) => {
+      const dlg = el.closest('[role="dialog"]');
+      if (dlg && isLoginDialog(dlg)) return false;
+      return isCommentArticle(el, null, true);
+    });
+    if (anyDocComments) return;
 
     const isReel = /\/reel\//i.test(location.href || '') || !!document.querySelector('[data-pagelet="Reels"]');
     if (isReel) {
@@ -296,8 +626,30 @@
         if (/^(?:comment|bình luận)(?:\b|,|$)/i.test(lbl)) {
           triggerRealisticClick(btn);
           await sleep(1800);
+          dismissLoginDialogIfAny();
           return;
         }
+      }
+    }
+
+    if (isVideoOrLivePage()) {
+      const tabs = Array.from(document.querySelectorAll('[role="tab"], [role="button"][aria-label]'));
+      for (const tab of tabs) {
+        if (tab.closest('[role="navigation"], [role="banner"]')) continue;
+        const dlg = tab.closest('[role="dialog"]');
+        if (dlg && isLoginDialog(dlg)) continue;
+        if (!isElementVisible(tab)) continue;
+        const lbl = getButtonLabel(tab);
+        if (/^(?:comments?|bình luận|live chat|trò chuyện trực tiếp)(?:\s*\(\d+\))?$/i.test(lbl)) {
+          triggerRealisticClick(tab);
+          await sleep(1500);
+          dismissLoginDialogIfAny();
+          return;
+        }
+      }
+      // On logged-out video/livestream pages, clicking "8 comments" opens a login modal instead of comments
+      if (document.querySelector('form[action*="login"], input[name="email"], input[name="pass"]')) {
+        return;
       }
     }
 
@@ -309,6 +661,7 @@
       if (/^[\d.,]+\s*(?:k|m|n|tr|nghìn|triệu)?\s+(?:comments?|bình luận)$/i.test(txt)) {
         triggerRealisticClick(btn);
         await sleep(1500);
+        dismissLoginDialogIfAny();
         break;
       }
     }
@@ -350,35 +703,55 @@
 
   async function ensureAllCommentsFilter(scope, mainPostArticle, searchRoot) {
     const root = searchRoot || scope;
-    const btns = Array.from(root.querySelectorAll('[role="button"], button, span[role="button"]'));
+    const SORT_BTN_RE = /(?:most relevant|top comments|newest|live comments?|live chat|featured comments?|phù hợp nhất|bình luận phù hợp nhất|bình luận liên quan nhất|bình luận trực tiếp|trò chuyện trực tiếp|bình luận nổi bật|sắp xếp bình luận|liên quan nhất|hàng đầu|mới nhất)/i;
+    const ALL_BTN_RE = /^(?:all comments|tất cả bình luận)(?:$|\s|·|\(|:|–|-)/i;
 
-    // Check if already switched to All Comments
-    for (const b of btns) {
-      if (!isInsideAllowedRoot(b, root, mainPostArticle)) continue;
-      const cmtArt = b.closest('[role="article"]');
-      if (cmtArt && isCommentArticle(cmtArt, mainPostArticle)) continue;
-      const lbl = getButtonLabel(b);
-      if (!lbl || lbl.length > 140) continue;
-      if (/^(?:all comments|tất cả bình luận)(?:$|\s|·|\(|:|–|-)/i.test(lbl)) {
-        return { switched: true, label: lbl, alreadyAll: true };
+    function scanSortButtonsIn(container, enforceScope) {
+      const btns = queryInteractiveControls(container);
+      let alreadyAllLbl = '';
+      let foundBtn = null;
+      let foundLbl = '';
+      for (const b of btns) {
+        if (enforceScope && !isInsideAllowedRoot(b, container, mainPostArticle)) continue;
+        if (b.closest('[role="navigation"], [role="banner"], [role="tablist"]')) continue;
+        const dlg = b.closest('[role="dialog"]');
+        if (dlg && isLoginDialog(dlg)) continue;
+        const cmtArt = b.closest('[role="article"]');
+        if (cmtArt && isCommentArticle(cmtArt, mainPostArticle, true)) continue;
+        if (!isElementVisible(b)) continue;
+        const lbl = getButtonLabel(b);
+        if (!lbl || lbl.length > 140) continue;
+        if (ALL_BTN_RE.test(lbl)) {
+          alreadyAllLbl = lbl;
+          break;
+        }
+        if (SORT_BTN_RE.test(lbl)) {
+          foundBtn = b;
+          foundLbl = lbl;
+          if (b.getAttribute('aria-haspopup') === 'menu' || lbl.length <= 45) break;
+        }
+      }
+      return { alreadyAllLbl, foundBtn, foundLbl };
+    }
+
+    let scan = scanSortButtonsIn(root, true);
+    if (scan.alreadyAllLbl) {
+      return { switched: true, label: scan.alreadyAllLbl, alreadyAll: true, status: 'already-all' };
+    }
+
+    // Video/Livestream safety net: if sort dropdown sits outside narrowed root, search document (excluding login/nav/banner)
+    if (!scan.foundBtn && isVideoOrLivePage()) {
+      scan = scanSortButtonsIn(document, false);
+      if (scan.alreadyAllLbl) {
+        return { switched: true, label: scan.alreadyAllLbl, alreadyAll: true, status: 'already-all' };
       }
     }
 
-    // Find current sort dropdown button (prefer aria-haspopup="menu" or shorter label)
-    let filterBtn = null;
-    for (const b of btns) {
-      if (!isInsideAllowedRoot(b, root, mainPostArticle)) continue;
-      const cmtArt = b.closest('[role="article"]');
-      if (cmtArt && isCommentArticle(cmtArt, mainPostArticle)) continue;
-      if (!isElementVisible(b)) continue;
-      const lbl = getButtonLabel(b);
-      if (!lbl || lbl.length > 140) continue;
-      if (/(?:most relevant|top comments|newest|phù hợp nhất|bình luận phù hợp nhất|bình luận liên quan nhất|sắp xếp bình luận|liên quan nhất|hàng đầu|mới nhất)/i.test(lbl)) {
-        filterBtn = b;
-        if (b.getAttribute('aria-haspopup') === 'menu' || lbl.length <= 45) break;
-      }
-    }
-    if (!filterBtn) return { switched: false, label: '' };
+    const filterBtn = scan.foundBtn;
+    const filterLbl = scan.foundLbl;
+    if (!filterBtn) return { switched: false, label: '', status: 'btn-not-found' };
+
+    const canFallbackNewest = !/^(?:newest|mới nhất)(?:$|\s|·|\(|:|–|-)/i.test(filterLbl);
 
     try {
       triggerRealisticClick(filterBtn);
@@ -386,48 +759,87 @@
       const POPOVER_SEL = [
         '[role="menuitem"]',
         '[role="menuitemradio"]',
+        '[role="menuitemcheckbox"]',
         '[role="option"]',
         '[role="menu"] [role="button"]',
+        '[role="menu"] [tabindex="0"]',
         '[role="dialog"] [role="menuitem"]',
         '[role="dialog"] [role="button"]',
         '[role="dialog"] [tabindex="0"]',
         '[role="listbox"] [role="option"]'
       ].join(', ');
-      const ALL_CMT_ITEM_RE = /(?:^|\n|\s)(?:all comments|tất cả bình luận)(?:$|\s|\n|·|\(|:|–|-)/i;
+      const ALL_CMT_ITEM_RE = /^(?:all comments|tất cả bình luận)|(?:^|\n|\s)(?:all comments|tất cả bình luận)(?:$|\s|\n|,|·|\(|:|–|-)/i;
+      const NEWEST_ITEM_RE = /^(?:newest|mới nhất)|(?:^|\n|\s)(?:newest|mới nhất)(?:$|\s|\n|,|·|\(|:|–|-)/i;
 
       let chosenItem = null;
+      let fallbackNewest = null;
+      let chosenLabel = 'Tất cả bình luận';
       const pollStart = Date.now();
-      while (Date.now() - pollStart < 2000) {
+      while (Date.now() - pollStart < 2400) {
         await sleep(200);
-        const candidates = Array.from(document.querySelectorAll(POPOVER_SEL)).filter((el) => {
+        let visibleMenuItems = Array.from(document.querySelectorAll(POPOVER_SEL)).filter((el) => {
           if (el === filterBtn || filterBtn.contains(el)) return false;
           const dlg = el.closest('[role="dialog"]');
           if (dlg && isLoginDialog(dlg)) return false;
           if (!isElementVisible(el)) return false;
-          const t = (el.textContent || '').trim();
-          if (!t || t.length > 260) return false;
-          return ALL_CMT_ITEM_RE.test(t);
+          const t = (el.innerText || el.textContent || '').trim();
+          return !!(t && t.length <= 260);
         });
 
+        let candidates = visibleMenuItems.filter((el) => ALL_CMT_ITEM_RE.test((el.innerText || el.textContent || '').trim()));
+
+        // Fallback if Facebook renders the sort menu in a plain portal div without role="menu"/"dialog"
+        if (candidates.length === 0 && Date.now() - pollStart >= 600) {
+          const portalControls = queryInteractiveControls(document).filter((el) => {
+            if (el === filterBtn || filterBtn.contains(el)) return false;
+            if (el.closest('[role="navigation"], [role="banner"]')) return false;
+            const dlg = el.closest('[role="dialog"]');
+            if (dlg && isLoginDialog(dlg)) return false;
+            const cmtArt = el.closest('[role="article"]');
+            if (cmtArt && isCommentArticle(cmtArt, mainPostArticle, true)) return false;
+            if (!isElementVisible(el)) return false;
+            const t = (el.innerText || el.textContent || '').trim();
+            return !!(t && t.length <= 260 && ALL_CMT_ITEM_RE.test(t));
+          });
+          if (portalControls.length > 0) {
+            candidates = portalControls;
+          }
+        }
+
         if (candidates.length > 0) {
-          // Prefer innermost leaf matching candidate
           const leafCandidates = candidates.filter(
             (el) => !candidates.some((other) => other !== el && el.contains(other))
           );
           chosenItem = leafCandidates[0] || candidates[0];
           break;
         }
+
+        if (canFallbackNewest && !fallbackNewest) {
+          const newestCands = visibleMenuItems.filter((el) => NEWEST_ITEM_RE.test((el.innerText || el.textContent || '').trim()));
+          if (newestCands.length > 0) {
+            const leafNewest = newestCands.filter(
+              (el) => !newestCands.some((other) => other !== el && el.contains(other))
+            );
+            fallbackNewest = leafNewest[0] || newestCands[0];
+          }
+        }
+      }
+
+      if (!chosenItem && canFallbackNewest && fallbackNewest) {
+        chosenItem = fallbackNewest;
+        chosenLabel = 'Mới nhất';
       }
 
       if (chosenItem) {
         triggerRealisticClick(chosenItem);
         await waitForSpinnerToSettle(root, 5000);
         await sleep(1000);
-        return { switched: true, label: 'Tất cả bình luận' };
+        return { switched: true, label: chosenLabel, status: 'switched' };
       }
+      return { switched: false, label: filterLbl, status: 'btn-found-no-menu' };
     } catch (e) {}
 
-    return { switched: false, label: '' };
+    return { switched: false, label: filterLbl, status: 'click-error' };
   }
 
   function cleanPhotoPageUrl(rawHref) {
@@ -445,12 +857,22 @@
     }
   }
 
+  function isOwnedByCommentNode(child, art) {
+    if (!child || !art || !art.contains(child)) return false;
+    if (art.getAttribute && art.getAttribute('role') === 'article') {
+      return child.closest('[role="article"]') === art;
+    }
+    const closestArt = child.closest('[role="article"]');
+    if (closestArt && closestArt !== art && art.contains(closestArt)) return false;
+    return true;
+  }
+
   function extractDomCommentImages(art) {
     const out = [];
     const seen = new Set();
     if (!art) return out;
 
-    const imgs = Array.from(art.querySelectorAll('img')).filter((img) => img.closest('[role="article"]') === art);
+    const imgs = Array.from(art.querySelectorAll('img')).filter((img) => isOwnedByCommentNode(img, art));
     for (const img of imgs) {
       const src = (img.getAttribute('src') || img.src || '').trim();
       if (!src || src.startsWith('data:image/svg')) continue;
@@ -458,7 +880,7 @@
 
       let photoUrl = '';
       const parentLink = img.closest('a[href]');
-      if (parentLink && parentLink.closest('[role="article"]') === art) {
+      if (parentLink && isOwnedByCommentNode(parentLink, art)) {
         const href = parentLink.href || parentLink.getAttribute('href') || '';
         if (/(?:\/photo|photo\.php|[?&]fbid=)/i.test(href)) {
           photoUrl = cleanPhotoPageUrl(href);
@@ -733,7 +1155,7 @@
   function parseAriaMeta(aria) {
     const s = String(aria || '').trim();
     const isReply = /^(?:reply\b|phản hồi|trả lời|câu trả lời)/i.test(s);
-    const timeMatch = s.match(/\s+((?:about\s+)?(?:\d+|an?|một)\s*(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|giây|phút|giờ|ngày|tuần|tháng|năm)\s*(?:ago|trước)|just now|vừa xong|a few seconds ago|vài giây trước)$/i);
+    const timeMatch = s.match(/\s+((?:(?:about|khoảng)\s+)?(?:\d+|an?|một)\s*(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|giây|phút|giờ|ngày|tuần|tháng|năm)(?:\s*(?:ago|trước))?|just now|vừa xong|a few seconds(?:\s+ago)?|vài giây(?:\s+trước)?)$/i);
     const relTime = timeMatch ? timeMatch[1].trim() : '';
     let body = timeMatch ? s.slice(0, s.length - timeMatch[0].length).trim() : s;
 
@@ -784,14 +1206,14 @@
     const aria = (art.getAttribute('aria-label') || '').trim();
     const ariaMeta = parseAriaMeta(aria);
     const parentArt = art.parentElement ? art.parentElement.closest('[role="article"]') : null;
-    const isNestedReply = !!(parentArt && isCommentArticle(parentArt, null));
+    const isNestedReply = !!(parentArt && isCommentArticle(parentArt, null, true));
 
     let authorName = '';
     let authorUrl = '';
     let timestamp = '';
     let commentUrl = '';
 
-    const links = Array.from(art.querySelectorAll('a[href]')).filter((a) => a.closest('[role="article"]') === art);
+    const links = Array.from(art.querySelectorAll('a[href]')).filter((a) => isOwnedByCommentNode(a, art));
 
     for (const a of links) {
       if (a.closest('ul')) continue;
@@ -821,14 +1243,26 @@
     }
 
     if (!authorName) authorName = ariaMeta.authorName;
+    if (!authorName) {
+      const strongCand = Array.from(art.querySelectorAll('strong, b, [role="link"]')).find((el) => {
+        if (!isOwnedByCommentNode(el, art)) return false;
+        const t = (el.textContent || '').trim();
+        return t && t.length <= 80 && !/^(?:thích|like|trả lời|reply|phản hồi|chia sẻ|share|xem thêm|see more)$/i.test(t);
+      });
+      if (strongCand) authorName = (strongCand.textContent || '').trim();
+    }
 
     let exactDateMs = 0;
+    let fallbackCommentIdHref = '';
     for (const a of links) {
       const href = a.href || a.getAttribute('href') || '';
+      if (!fallbackCommentIdHref && (href.includes('reply_comment_id=') || href.includes('comment_id='))) {
+        fallbackCommentIdHref = href;
+      }
       if (
         href.includes('reply_comment_id=') ||
         (a.closest('ul') && href.includes('comment_id=')) ||
-        ((href.includes('/posts/') || href.includes('/videos/') || href.includes('/reel/')) && href.includes('comment_id='))
+        ((href.includes('/posts/') || href.includes('/videos/') || href.includes('/reel/') || href.includes('/watch')) && href.includes('comment_id='))
       ) {
         commentUrl = href;
         const txt = (a.textContent || '').trim();
@@ -839,18 +1273,51 @@
           timestamp = fullParsed.timestamp;
           exactDateMs = fullParsed.createdTimeMs;
         } else {
-          timestamp = txt || aAria;
+          const isAuthorProfileLink = !a.closest('ul') && txt && authorName && txt === authorName;
+          if (!isAuthorProfileLink) {
+            timestamp = txt || aAria;
+          }
         }
         break;
       }
     }
+    // On Facebook livestream/video sidebars, comment_id is often attached to the author's profile link instead of a permalink
+    if (!commentUrl && fallbackCommentIdHref) {
+      try {
+        const srcU = new URL(fallbackCommentIdHref, 'https://www.facebook.com');
+        const cid = srcU.searchParams.get('comment_id');
+        const rcid = srcU.searchParams.get('reply_comment_id');
+        if (cid || rcid) {
+          const baseU = new URL(postUrl || location.href, 'https://www.facebook.com');
+          if (cid) baseU.searchParams.set('comment_id', cid);
+          if (rcid) baseU.searchParams.set('reply_comment_id', rcid);
+          commentUrl = baseU.toString();
+        } else {
+          commentUrl = fallbackCommentIdHref;
+        }
+      } catch (e) {
+        commentUrl = fallbackCommentIdHref;
+      }
+    }
     if (!timestamp) timestamp = ariaMeta.relTime || '';
+    if (!timestamp) {
+      const metaItems = Array.from(art.querySelectorAll('ul li, ul span[dir="auto"], span, a')).filter((el) => isOwnedByCommentNode(el, art));
+      for (const mi of metaItems) {
+        if (mi.children && mi.children.length > 2) continue;
+        const t = (mi.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!t || t.length > 36) continue;
+        if (/^(?:just now|vừa xong|(?:about\s+|khoảng\s+)?(?:\d+|an?|một)\s*(?:s|m|p|h|d|w|y|giây|phút|giờ|ngày|tuần|tháng|năm|min|hr)(?:\s*(?:ago|trước))?)$/i.test(t)) {
+          timestamp = t;
+          break;
+        }
+      }
+    }
 
     const isReply = ariaMeta.isReply || isNestedReply || commentUrl.includes('reply_comment_id=');
 
     let commentText = '';
     const styledBodies = Array.from(art.querySelectorAll('div[dir="auto"][style*="text-align"]')).filter(
-      (el) => el.closest('[role="article"]') === art && !el.closest('ul') && !el.closest('[role="button"]')
+      (el) => isOwnedByCommentNode(el, art) && !el.closest('ul') && !el.closest('[role="button"]')
     );
     if (styledBodies.length > 0) {
       commentText = styledBodies
@@ -859,7 +1326,7 @@
         .join('\n');
     } else {
       const dirNodes = Array.from(art.querySelectorAll('[dir="auto"]')).filter(
-        (dn) => dn.closest('[role="article"]') === art && !dn.closest('[role="button"]') && !dn.closest('ul')
+        (dn) => isOwnedByCommentNode(dn, art) && !dn.closest('[role="button"]') && !dn.closest('ul')
       );
       const parts = [];
       for (const dn of dirNodes) {
@@ -867,7 +1334,7 @@
         if (dn.closest('a') && (dn.closest('a').textContent || '').trim() === authorName) continue;
         const txt = extractTextWithEmojis(dn).trim();
         if (!txt || txt === authorName) continue;
-        if (/^(?:like|reply|share|thích|phản hồi|chia sẻ|edited|đã chỉnh sửa|author|tác giả|top fan|fan cứng|\d+[hmwdy]|just now|vừa xong|a few seconds(?:\s+ago)?|vài giây(?:\s+trước)?)$/i.test(txt)) {
+        if (/^(?:[·•]|like|reply|share|thích|phản hồi|trả lời|chia sẻ|ẩn bình luận|hide comments|edited|đã chỉnh sửa|author|tác giả|top fan|fan cứng|identity badges?|huy hiệu nhận dạng|top commenter|người bình luận hàng đầu|rising contributor|người đóng góp hàng đầu|\d+[hmwdy]|\d{1,2}:\d{2}(?::\d{2})?|just now|vừa xong|a few seconds(?:\s+ago)?|vài giây(?:\s+trước)?)$/i.test(txt)) {
           continue;
         }
         if (/^(?:about\s+|khoảng\s+)?(?:\d+|an?|một)\s*(?:giây|giay|s|sec(?:onds?)?|phút|phut|p|min(?:utes?)?|m|giờ|gio|tiếng|h|hrs?|hours?|ngày|ngay|d|days?|tuần|tuan|w|wks?|weeks?|tháng|thang|mos?|months?|năm|nam|y|yrs?|years?)(?:\s*(?:ago|trước))?$/i.test(txt)) {
@@ -880,7 +1347,7 @@
 
     let reactions = 0;
     const reactNodes = Array.from(art.querySelectorAll('[aria-label]')).filter(
-      (rn) => rn.closest('[role="article"]') === art
+      (rn) => isOwnedByCommentNode(rn, art)
     );
     for (const rn of reactNodes) {
       const lbl = (rn.getAttribute('aria-label') || '').trim();
@@ -910,7 +1377,7 @@
       let stepsBack = 0;
       while (sib && stepsBack < 40) {
         stepsBack++;
-        if (sib.getAttribute && sib.getAttribute('role') === 'article' && isCommentArticle(sib, null)) {
+        if (sib.getAttribute && sib.getAttribute('role') === 'article' && isCommentArticle(sib, null, true)) {
           const sAria = parseAriaMeta(sib.getAttribute('aria-label') || '');
           const sLink = sib.querySelector('a[href*="comment_id="]');
           const sHref = sLink ? (sLink.href || sLink.getAttribute('href') || '') : '';
@@ -1193,6 +1660,20 @@
     return result;
   }
 
+  function extractPostIdFromCommentTokenSsr(raw) {
+    const candidate = String(raw || '').trim();
+    if (!candidate) return '';
+    if (/^[A-Za-z0-9+/=_-]+$/.test(candidate) && candidate.length >= 8) {
+      try {
+        const b64 = candidate.replace(/-/g, '+').replace(/_/g, '/');
+        const decoded = atob(b64);
+        const m = decoded.match(/(?:comment|feedback):(\d+)[_:]/i);
+        if (m && m[1]) return m[1];
+      } catch (e) {}
+    }
+    return '';
+  }
+
   function extractPostTokensForSsr(urlStr) {
     const tokens = [];
     if (!urlStr) return tokens;
@@ -1205,6 +1686,7 @@
       /\/posts\/(\d+)/i,
       /\/reel\/(\d+)/i,
       /\/videos\/(\d+)/i,
+      /\/live\/(\d+)/i,
       /[?&]multi_permalinks=(\d+)/i,
       /[?&]fbid=(\d+)/i,
       /[?&]story_fbid=(\d+)/i,
@@ -1212,31 +1694,49 @@
     ];
     for (const rx of rxList) {
       const m = s.match(rx);
-      if (m && m[1]) tokens.push(m[1]);
+      if (m && m[1] && !tokens.includes(m[1])) tokens.push(m[1]);
     }
     return tokens;
   }
 
   function extractStrictSsrCommentPostTokens(urlStr) {
     const tokens = [];
-    if (!urlStr) return tokens;
-    const s = String(urlStr);
-    const pfbidMatches = s.match(/pfbid[A-Za-z0-9]+/g);
-    if (pfbidMatches) {
-      for (const m of pfbidMatches) tokens.push(m);
-    }
-    const rxList = [
-      /\/posts\/(\d+)/i,
-      /\/reel\/(\d+)/i,
-      /\/videos\/(\d+)/i,
-      /[?&]multi_permalinks=(\d+)/i,
-      /[?&]story_fbid=(\d+)/i
-    ];
-    for (const rx of rxList) {
-      const m = s.match(rx);
-      if (m && m[1]) tokens.push(m[1]);
+    if (urlStr) {
+      const s = String(urlStr);
+      const pfbidMatches = s.match(/pfbid[A-Za-z0-9]+/g);
+      if (pfbidMatches) {
+        for (const m of pfbidMatches) tokens.push(m);
+      }
+      const rxList = [
+        /\/posts\/(\d+)/i,
+        /\/reel\/(\d+)/i,
+        /\/videos\/(\d+)/i,
+        /\/live\/(\d+)/i,
+        /[?&]multi_permalinks=(\d+)/i,
+        /[?&]story_fbid=(\d+)/i,
+        /[?&]v=(\d+)/i
+      ];
+      for (const rx of rxList) {
+        const m = s.match(rx);
+        if (m && m[1] && !tokens.includes(m[1])) tokens.push(m[1]);
+      }
     }
     return tokens;
+  }
+
+  function extractDecodedSsrFeedbackPostId(urlStr, objId) {
+    if (objId) {
+      const idFromObj = extractPostIdFromCommentTokenSsr(objId);
+      if (idFromObj) return idFromObj;
+    }
+    if (urlStr) {
+      const cmtParamM = String(urlStr).match(/[?&](?:comment_id|reply_comment_id)=([^&#]+)/i);
+      if (cmtParamM && cmtParamM[1]) {
+        const idFromParam = extractPostIdFromCommentTokenSsr(decodeURIComponent(cmtParamM[1]));
+        if (idFromParam) return idFromParam;
+      }
+    }
+    return '';
   }
 
   function extractSsrReactionCount(feedback) {
@@ -1275,7 +1775,7 @@
     for (const sc of scripts) {
       const raw = sc.textContent || '';
       if (!raw || raw.length > 1500000) continue;
-      if (!/(?:"__typename"\s*:\s*"Comment"|"created_time"|"top_level_comments")/i.test(raw)) continue;
+      if (!/(?:"__typename"\s*:\s*"(?:Comment|LiveVideoComment)"|"created_time"|"top_level_comments"|"live_video_comments"|"display_comments"|"vod_comments")/i.test(raw)) continue;
 
       let parsed = null;
       try {
@@ -1310,10 +1810,13 @@
           continue;
         }
 
+        const bodyTextObj = (obj.body && typeof obj.body.text === 'string')
+          ? obj.body
+          : ((obj.preferred_body && typeof obj.preferred_body.text === 'string') ? obj.preferred_body : null);
         const isCommentNode =
           obj.__typename === 'Comment' ||
-          (obj.body &&
-            typeof obj.body.text === 'string' &&
+          obj.__typename === 'LiveVideoComment' ||
+          (bodyTextObj &&
             obj.author &&
             typeof obj.author.name === 'string' &&
             (obj.created_time || obj.legacy_fbid || obj.id || obj.url));
@@ -1325,7 +1828,10 @@
         if (isCommentNode) {
           const commentUrl = String(obj.url || obj.permalink_url || (obj.feedback && obj.feedback.url) || '');
           const cmtTokens = extractStrictSsrCommentPostTokens(commentUrl);
+          const decodedPostId = extractDecodedSsrFeedbackPostId(commentUrl, obj.id || obj.legacy_fbid || '');
+          const matchedByDecodedId = !!(decodedPostId && pageTokens.includes(decodedPostId));
           const hasConflictingToken =
+            !matchedByDecodedId &&
             pageTokens.length > 0 &&
             cmtTokens.length > 0 &&
             !cmtTokens.some((t) => pageTokens.includes(t));
@@ -1338,7 +1844,7 @@
               (obj.author && (obj.author.url || obj.author.uri)) ||
               (obj.author && obj.author.id ? `https://www.facebook.com/${obj.author.id}` : '');
             const authorUrl = rawAuthorUrl ? cleanProfileUrl(rawAuthorUrl) : '';
-            const commentText = obj.body && typeof obj.body.text === 'string' ? obj.body.text : '';
+            const commentText = bodyTextObj ? bodyTextObj.text : '';
             const isReply = Boolean(
               cur.inReply ||
               (typeof obj.depth === 'number' && obj.depth > 0) ||
@@ -1368,7 +1874,7 @@
             const timestamp = createdTimeMs > 0 ? formatYMDHM(createdTimeMs) : '';
             const ssrImages = extractSsrCommentAttachments(obj);
 
-            const matchedByUrl = pageTokens.length > 0 && cmtTokens.some((t) => pageTokens.includes(t));
+            const matchedByUrl = matchedByDecodedId || (pageTokens.length > 0 && cmtTokens.some((t) => pageTokens.includes(t)));
             const matchedByExistingId = !!(normId && collectedMap.has(`id:${normId}`));
             const sig = buildCommentSig({ authorName, commentText, isReply });
             let matchedByExistingSig = !!(commentText && sigToKey.has(sig));
@@ -1439,14 +1945,14 @@
     return articles.length;
   }
 
-  const MORE_COMMENTS_RE = /(?:(?:view|see|load|show)\s+(?:(?:all|more|previous|hidden|[\d.,]+\s*(?:k|m)?)\s+)*comments?(?:\s*\([\d.,kKmM+]+\))?|\b[\d.,]+\s*(?:k|m)?\s*more\s+comments?(?![\p{L}])|(?:xem|hiển thị|tải)\s+(?:(?:thêm|tất cả|các|nhiều|[\d.,]+\s*(?:k|n|tr|nghìn|triệu)?)\s+)*bình luận(?:\s+(?:trước|khác|bị ẩn|nữa|mới hơn))?(?:\s*\([\d.,kKmMnN+]+\))?|\b[\d.,]+\s*(?:k|n|tr|nghìn|triệu)?\s*bình luận\s+(?:khác|trước|bị ẩn|nữa)(?![\p{L}]))/iu;
+  const MORE_COMMENTS_RE = /(?:(?:view|see|load|show)\s+(?:(?:all|more|previous|older|hidden|[\d.,]+\s*(?:k|m)?)\s+)*comments?(?:\s*\([\d.,kKmM+]+\))?|\b[\d.,]+\s*(?:k|m)?\s*more\s+comments?(?![\p{L}])|(?:xem|hiển thị|tải)\s+(?:(?:thêm|tất cả|các|nhiều|[\d.,]+\s*(?:k|n|tr|nghìn|triệu)?)\s+)*bình luận(?:\s+(?:trước|trước đó|cũ hơn|khác|bị ẩn|nữa|mới hơn))?(?:\s*\([\d.,kKmMnN+]+\))?|\b[\d.,]+\s*(?:k|n|tr|nghìn|triệu)?\s*bình luận\s+(?:khác|trước|trước đó|cũ hơn|bị ẩn|nữa)(?![\p{L}]))/iu;
   const REPLY_BTN_RE = /(?:(?<![\p{L}])(?:replied|đã trả lời)\s*(?:[·•\-]\s*)?(?:(?:xem|view|see)\s+)?(?:\d[\d.,]*\s*(?:k|m|n|tr)?\s*)?(?:repl(?:y|ies)|phản hồi|câu trả lời)|(?<![\p{L}])(?:view|see|load|show)\s+(?:(?:all|more|previous|other|[\d.,]+\s*(?:k|m)?)\s+)*repl(?:y|ies)(?:\s*\([\d.,kKmM+]+\))?|\b[\d.,]+\s*(?:k|m)?\s*more\s+repl(?:y|ies)(?![\p{L}])|(?<![\p{L}])(?:xem|hiển thị|tải)\s+(?:(?:thêm|tất cả|các|nhiều|[\d.,]+\s*(?:k|n|tr|nghìn|triệu)?)\s+)*(?:phản hồi|câu trả lời)(?:\s+(?:trước|khác|nữa|mới hơn))?(?:\s*\([\d.,kKmMnN+]+\))?|\b[\d.,]+\s*(?:k|n|tr|nghìn|triệu)?\s*(?:phản hồi|câu trả lời)(?:\s+(?:khác|trước|nữa))?(?![\p{L}]))/iu;
 
   function isExcludedControlLabel(btn, lbl, collectedCount) {
     if (!lbl || lbl.length > 140) return true;
     const hasPopup = btn.getAttribute('aria-haspopup');
     if (hasPopup === 'menu' || hasPopup === 'listbox') return true;
-    if (/^(?:all comments|tất cả bình luận|most relevant|phù hợp nhất|newest|mới nhất|top comments|hàng đầu|comments?|bình luận)$/i.test(lbl)) {
+    if (/^(?:all comments|tất cả bình luận|most relevant|phù hợp nhất|newest|mới nhất|top comments|hàng đầu|live comments?|bình luận trực tiếp|live chat|trò chuyện trực tiếp|comments?|bình luận)$/i.test(lbl)) {
       return true;
     }
     if (collectedCount > 0 && /^[\d.,]+\s*(?:k|m|b|n|tr|nghìn|triệu)?\s*(?:comments?|bình luận)$/i.test(lbl)) {
@@ -1508,12 +2014,19 @@
             sc.scrollTop = Math.max(0, sc.scrollTop - 260);
             await sleep(220);
           }
+          const nearBottom = Math.max(0, sc.scrollHeight - sc.clientHeight);
+          sc.scrollTop = nearBottom;
+          sc.dispatchEvent(new Event('scroll', { bubbles: true }));
+          await sleep(100);
           sc.scrollTop = sc.scrollHeight;
           sc.dispatchEvent(new Event('scroll', { bubbles: true }));
           if (typeof WheelEvent === 'function') {
             sc.dispatchEvent(new WheelEvent('wheel', { deltaY: 600, bubbles: true, cancelable: true }));
           }
         } catch (e) {}
+      }
+      if (cmts.length > 0) {
+        try { cmts[cmts.length - 1].scrollIntoView({ block: 'end', behavior: 'instant' }); } catch (e) {}
       }
       return true;
     }
@@ -1559,7 +2072,8 @@
     for (const btn of buttons) {
       if (!isInsideAllowedRoot(btn, root, mainPostArticle)) continue;
       const parentArt = btn.closest('[role="article"]');
-      if (!parentArt || !isCommentArticle(parentArt, mainPostArticle)) continue;
+      if (parentArt && !isCommentArticle(parentArt, mainPostArticle, true)) continue;
+      if (!parentArt && !isVideoOrLivePage()) continue;
       const txt = (btn.textContent || '').trim();
       if (/^(?:see more|xem thêm)$/i.test(txt)) {
         try {
@@ -1611,10 +2125,14 @@
     ({ scope, mainPostArticle, scopeTag } = findScopeInfo());
     searchRoot = getControlSearchRoot(scope, mainPostArticle);
 
-    const metaTitle = (document.querySelector('meta[property="og:title"]')?.getAttribute('content') || '').trim();
-    let postPageName = metaTitle ? metaTitle.split('|').pop().split(' - ')[0].trim() : 'Facebook Post';
-    const headEl = scope ? scope.querySelector('h2 a, h3 a, h2 [role="button"], strong a') : null;
-    if (headEl && headEl.textContent && headEl.textContent.trim()) {
+    const metaTitle = (document.querySelector('meta[property="og:title"]')?.getAttribute('content') || document.title || '').trim();
+    const titleParts = metaTitle
+      .split('|')
+      .map((s) => s.trim())
+      .filter((s) => s && !/^facebook$/i.test(s));
+    let postPageName = titleParts.length > 0 ? titleParts[titleParts.length - 1].split(' - ')[0].trim() : 'Facebook Post';
+    const headEl = scope ? scope.querySelector('h2 a, h3 a, h2 [role="button"], strong a, a[role="link"] strong') : null;
+    if (headEl && !headEl.closest('[role="article"]') && headEl.textContent && headEl.textContent.trim()) {
       postPageName = headEl.textContent.trim();
     }
 
@@ -1653,6 +2171,7 @@
     let expectedTotal = detectExpectedTotalComments(searchRoot, mainPostArticle);
     const filterInit = await ensureAllCommentsFilter(scope, mainPostArticle, searchRoot);
     let switchedFilter = filterInit.switched;
+    let filterStatus = filterInit.status || (switchedFilter ? 'switched' : 'init');
 
     // Harvest initial visible comments + initial SSR JSON immediately
     const preInitTotal = collectedMap.size;
@@ -1720,6 +2239,7 @@
           break;
         }
 
+        dismissLoginDialogIfAny();
         const freshScopeInfo = findScopeInfo();
         if (freshScopeInfo.scope !== lastScopeEl) {
           scope = freshScopeInfo.scope;
@@ -1731,6 +2251,7 @@
           if (!switchedFilter) {
             const fRes = await ensureAllCommentsFilter(scope, mainPostArticle, searchRoot);
             switchedFilter = fRes.switched;
+            if (fRes.status) filterStatus = fRes.status;
             harvestVisible(scope, mainPostArticle, collectedMap, sigToKey, postPageName);
           }
         } else {
@@ -1744,6 +2265,7 @@
 
         if (!switchedFilter && (rounds === 1 || rounds === 3 || idleRounds === 2)) {
           const fRes = await ensureAllCommentsFilter(scope, mainPostArticle, searchRoot);
+          if (fRes.status) filterStatus = fRes.status;
           if (fRes.switched) {
             switchedFilter = true;
             harvestVisible(scope, mainPostArticle, collectedMap, sigToKey, postPageName);
@@ -1753,26 +2275,44 @@
 
         const prevTotal = collectedMap.size;
         let didClick = false;
-        const buttons = Array.from(searchRoot.querySelectorAll('[role="button"], button, span[role="button"]'));
+        let buttons = queryInteractiveControls(searchRoot).filter(
+          (b) => isInsideAllowedRoot(b, searchRoot, mainPostArticle) && isElementVisible(b)
+        );
+        // Video/Livestream safety net: if no "Xem thêm bình luận" found inside searchRoot, check outside too
+        let matchedMoreBtns = buttons.filter((btn) => {
+          const lbl = getButtonLabel(btn);
+          return !isExcludedControlLabel(btn, lbl, collectedMap.size) && MORE_COMMENTS_RE.test(lbl);
+        });
+        if (matchedMoreBtns.length === 0 && isVideoOrLivePage()) {
+          const mainEl = document.querySelector('[role="main"]');
+          matchedMoreBtns = queryInteractiveControls(document).filter((btn) => {
+            if (mainEl && mainEl.contains(btn) && !searchRoot.contains(btn)) return false;
+            if (btn.closest('[role="navigation"], [role="banner"]')) return false;
+            const dlg = btn.closest('[role="dialog"]');
+            if (dlg && isLoginDialog(dlg)) return false;
+            if (!isElementVisible(btn)) return false;
+            const lbl = getButtonLabel(btn);
+            return !isExcludedControlLabel(btn, lbl, collectedMap.size) && MORE_COMMENTS_RE.test(lbl);
+          });
+        }
+        // Keep innermost matching controls so parent/child wrappers aren't double-clicked
+        matchedMoreBtns = matchedMoreBtns.filter((el) => !matchedMoreBtns.some((other) => other !== el && el.contains(other)));
 
         let moreInRound = 0;
-        for (const btn of buttons) {
+        for (const btn of matchedMoreBtns) {
           if (moreInRound >= 6) break;
-          if (!isInsideAllowedRoot(btn, searchRoot, mainPostArticle)) continue;
-          if (!isElementVisible(btn)) continue;
           const lbl = getButtonLabel(btn);
-          if (isExcludedControlLabel(btn, lbl, collectedMap.size)) continue;
-          if (!MORE_COMMENTS_RE.test(lbl)) continue;
 
-          const st = moreBtnState.get(btn) || { lastText: '', sameTextClicks: 0, totalClicks: 0 };
-          if (st.lastText === lbl) {
-            if (st.sameTextClicks >= 2) continue;
+          const st = moreBtnState.get(btn) || { lastText: '', lastCollected: -1, sameTextClicks: 0, totalClicks: 0 };
+          if (st.lastText === lbl && collectedMap.size <= st.lastCollected) {
+            if (st.sameTextClicks >= 3) continue;
             st.sameTextClicks++;
           } else {
             st.lastText = lbl;
             st.sameTextClicks = 1;
           }
-          if (st.totalClicks >= 60) continue;
+          if (st.totalClicks >= 120) continue;
+          st.lastCollected = collectedMap.size;
           st.totalClicks++;
           moreBtnState.set(btn, st);
 
@@ -1833,18 +2373,20 @@
         let didTopSweep = false;
 
         function clickVisibleRepliesInRoot(rootEl, maxClicks) {
-          const btns = Array.from(rootEl.querySelectorAll('[role="button"], button, span[role="button"]'));
-          let clicks = 0;
-          for (const btn of btns) {
-            if (clicks >= maxClicks) break;
-            if (!isInsideAllowedRoot(btn, rootEl, mainPostArticle)) continue;
-            if (!isElementVisible(btn)) continue;
+          let matched = queryInteractiveControls(rootEl).filter((btn) => {
+            if (!isInsideAllowedRoot(btn, rootEl, mainPostArticle)) return false;
+            if (!isElementVisible(btn)) return false;
             const lbl = getButtonLabel(btn);
-            if (isExcludedReplyButton(btn, lbl)) continue;
-            if (!REPLY_BTN_RE.test(lbl)) continue;
+            return !isExcludedReplyButton(btn, lbl) && REPLY_BTN_RE.test(lbl);
+          });
+          matched = matched.filter((el) => !matched.some((other) => other !== el && el.contains(other)));
+          let clicks = 0;
+          for (const btn of matched) {
+            if (clicks >= maxClicks) break;
+            const lbl = getButtonLabel(btn);
 
-            const st = replyBtnState.get(btn) || { lastText: '', sameTextClicks: 0, totalClicks: 0 };
-            if (st.lastText === lbl) {
+            const st = replyBtnState.get(btn) || { lastText: '', lastCollected: -1, sameTextClicks: 0, totalClicks: 0 };
+            if (st.lastText === lbl && collectedMap.size <= st.lastCollected) {
               if (st.sameTextClicks >= 2) continue;
               st.sameTextClicks++;
             } else {
@@ -1852,6 +2394,7 @@
               st.sameTextClicks = 1;
             }
             if (st.totalClicks >= 35) continue;
+            st.lastCollected = collectedMap.size;
             st.totalClicks++;
             replyBtnState.set(btn, st);
 
@@ -2037,8 +2580,10 @@
         comments
       },
       debug: {
+        scraperVersion: '2.6.3',
         scopeTag,
         switchedFilter,
+        filterStatus,
         expectedTotal,
         domCount: finalSrc.domCount,
         graphqlCount: Math.max(finalSrc.gqlCount, graphqlCapturedCount),

@@ -2,7 +2,7 @@
   if (window.__FB_REPORT_BRIDGE_INSTALLED__) return;
   window.__FB_REPORT_BRIDGE_INSTALLED__ = true;
 
-  const EXT_VERSION = '2.3.1';
+  const EXT_VERSION = '2.6.3';
   const REQ_CHANNEL = 'FB_REPORT_EXT';
   const RES_CHANNEL = 'FB_REPORT_EXT_RES';
 
@@ -95,6 +95,38 @@
       return;
     }
 
+    if (msg.type === 'SCAN_PAGE_POSTS') {
+      chrome.runtime.sendMessage(
+        {
+          action: 'SCAN_PAGE_POSTS',
+          requestId: msg.requestId,
+          url: msg.url,
+          waitMs: Number(msg.waitMs) || 4000,
+          maxPosts: Number(msg.maxPosts) || 30,
+          monthsBack: Number(msg.monthsBack) || 0,
+          focusTab: msg.focusTab !== false
+        },
+        function (response) {
+          if (chrome.runtime.lastError) {
+            postToPage('SCAN_PAGE_POSTS_RESULT', {
+              requestId: msg.requestId,
+              payload: {
+                ok: false,
+                errorCode: 'RUNTIME_ERROR',
+                errorMessage: chrome.runtime.lastError.message || 'Lỗi kết nối background worker.'
+              }
+            });
+            return;
+          }
+          postToPage('SCAN_PAGE_POSTS_RESULT', {
+            requestId: msg.requestId,
+            payload: response || { ok: false, errorCode: 'EMPTY_RESPONSE', errorMessage: 'Không nhận được phản hồi từ Extension.' }
+          });
+        }
+      );
+      return;
+    }
+
     if (msg.type === 'END_BATCH' || msg.type === 'ABORT_SCAN') {
       chrome.runtime.sendMessage({ action: msg.type }, function () {
         void chrome.runtime.lastError;
@@ -105,6 +137,9 @@
   chrome.runtime.onMessage.addListener(function (message) {
     if (message && message.action === 'COMMENT_PROGRESS') {
       postToPage('COMMENT_PROGRESS', { payload: message });
+    }
+    if (message && message.action === 'PAGE_SCAN_PROGRESS') {
+      postToPage('PAGE_SCAN_PROGRESS', { payload: message });
     }
   });
 })();

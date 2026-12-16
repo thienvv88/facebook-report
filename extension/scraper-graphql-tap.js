@@ -6,6 +6,20 @@
 
   const MAX_BUFFER = 12000;
 
+  function extractPostIdFromCommentToken(raw) {
+    const candidate = String(raw || '').trim();
+    if (!candidate) return '';
+    if (/^[A-Za-z0-9+/=_-]+$/.test(candidate) && candidate.length >= 8) {
+      try {
+        const b64 = candidate.replace(/-/g, '+').replace(/_/g, '/');
+        const decoded = atob(b64);
+        const m = decoded.match(/(?:comment|feedback):(\d+)[_:]/i);
+        if (m && m[1]) return m[1];
+      } catch (e) {}
+    }
+    return '';
+  }
+
   function extractUrlTokens(urlStr) {
     const tokens = [];
     if (!urlStr) return tokens;
@@ -17,6 +31,7 @@
     const numPatterns = [
       /\/reel\/(\d+)/i,
       /\/videos\/(\d+)/i,
+      /\/live\/(\d+)/i,
       /\/posts\/(\d+)/i,
       /[?&]multi_permalinks=(\d+)/i,
       /[?&]fbid=(\d+)/i,
@@ -25,52 +40,74 @@
     ];
     for (const rx of numPatterns) {
       const m = s.match(rx);
-      if (m && m[1]) tokens.push(m[1]);
+      if (m && m[1] && !tokens.includes(m[1])) tokens.push(m[1]);
+    }
+    const cmtParamM = s.match(/[?&](?:comment_id|reply_comment_id)=([^&#]+)/i);
+    if (cmtParamM && cmtParamM[1]) {
+      const decodedPostId = extractPostIdFromCommentToken(decodeURIComponent(cmtParamM[1]));
+      if (decodedPostId && !tokens.includes(decodedPostId)) tokens.push(decodedPostId);
     }
     return tokens;
   }
 
   function extractStrictPostTokens(urlStr) {
     const tokens = [];
-    if (!urlStr) return tokens;
-    const s = String(urlStr);
-    const pfbidMatches = s.match(/pfbid[A-Za-z0-9]+/g);
-    if (pfbidMatches) {
-      for (const m of pfbidMatches) tokens.push(m);
-    }
-    const numPatterns = [
-      /\/posts\/(\d+)/i,
-      /\/reel\/(\d+)/i,
-      /\/videos\/(\d+)/i,
-      /[?&]multi_permalinks=(\d+)/i,
-      /[?&]story_fbid=(\d+)/i
-    ];
-    for (const rx of numPatterns) {
-      const m = s.match(rx);
-      if (m && m[1]) tokens.push(m[1]);
+    if (urlStr) {
+      const s = String(urlStr);
+      const pfbidMatches = s.match(/pfbid[A-Za-z0-9]+/g);
+      if (pfbidMatches) {
+        for (const m of pfbidMatches) tokens.push(m);
+      }
+      const numPatterns = [
+        /\/posts\/(\d+)/i,
+        /\/reel\/(\d+)/i,
+        /\/videos\/(\d+)/i,
+        /\/live\/(\d+)/i,
+        /[?&]multi_permalinks=(\d+)/i,
+        /[?&]story_fbid=(\d+)/i,
+        /[?&]v=(\d+)/i
+      ];
+      for (const rx of numPatterns) {
+        const m = s.match(rx);
+        if (m && m[1] && !tokens.includes(m[1])) tokens.push(m[1]);
+      }
     }
     return tokens;
   }
 
-  function matchesTargetPost(commentUrl, responseText) {
+  function extractDecodedFeedbackPostId(urlStr, objId) {
+    if (objId) {
+      const idFromObj = extractPostIdFromCommentToken(objId);
+      if (idFromObj) return idFromObj;
+    }
+    if (urlStr) {
+      const cmtParamM = String(urlStr).match(/[?&](?:comment_id|reply_comment_id)=([^&#]+)/i);
+      if (cmtParamM && cmtParamM[1]) {
+        const idFromParam = extractPostIdFromCommentToken(decodeURIComponent(cmtParamM[1]));
+        if (idFromParam) return idFromParam;
+      }
+    }
+    return '';
+  }
+
+  function matchesTargetPost(commentUrl, responseText, objId) {
     const pageTokens = extractUrlTokens(location.href || '');
     if (pageTokens.length === 0) {
       const ogUrl = document.querySelector('meta[property="og:url"]')?.getAttribute('content') || '';
       if (ogUrl) pageTokens.push(...extractUrlTokens(ogUrl));
     }
-    const cmtTokens = extractStrictPostTokens(commentUrl || '');
-
-    if (pageTokens.length > 0 && cmtTokens.length > 0) {
-      const hasMatch = cmtTokens.some((t) => pageTokens.includes(t));
-      if (!hasMatch) return false;
+    // Positive match via decoded Base64 comment:<postId>_<cmtId> (never used for false-conflict rejection because video feedback_id can differ from video_id)
+    const decodedPostId = extractDecodedFeedbackPostId(commentUrl || '', objId || '');
+    if (decodedPostId && pageTokens.includes(decodedPostId)) {
       return true;
     }
 
-    if (cmtTokens.length > 0 && pageTokens.length > 0) {
-      if (cmtTokens.some((t) => pageTokens.includes(t))) return true;
+    const cmtTokens = extractStrictPostTokens(commentUrl || '');
+    if (pageTokens.length > 0 && cmtTokens.length > 0) {
+      return cmtTokens.some((t) => pageTokens.includes(t));
     }
 
-    if (/(?:top_level_comments|replies_connection|comment_list_renderer|"__typename"\s*:\s*"Comment"|comments)/i.test(responseText || '')) {
+    if (/(?:top_level_comments|replies_connection|comment_list_renderer|comment_rendering_instance|live_video_comments|live_video_comment_events|display_comments|vod_comments|"__typename"\s*:\s*"(?:Comment|LiveVideoComment)"|comments)/i.test(responseText || '')) {
       return true;
     }
     return false;
@@ -197,7 +234,7 @@
 
   function extractCommentsFromGraphQLText(text) {
     if (!text || typeof text !== 'string') return;
-    if (!/(?:Comment|body|author|top_level_comments|replies_connection|comment_id)/i.test(text)) return;
+    if (!/(?:Comment|body|preferred_body|author|top_level_comments|replies_connection|live_video_comments|display_comments|vod_comments|comment_id)/i.test(text)) return;
 
     const lines = text.split('\n');
     const items = [];
@@ -243,10 +280,13 @@
           continue;
         }
 
+        const bodyTextObj = (obj.body && typeof obj.body.text === 'string')
+          ? obj.body
+          : ((obj.preferred_body && typeof obj.preferred_body.text === 'string') ? obj.preferred_body : null);
         const isCommentNode =
           obj.__typename === 'Comment' ||
-          (obj.body &&
-            typeof obj.body.text === 'string' &&
+          obj.__typename === 'LiveVideoComment' ||
+          (bodyTextObj &&
             obj.author &&
             typeof obj.author.name === 'string' &&
             (obj.created_time || obj.legacy_fbid || obj.id || obj.url));
@@ -263,14 +303,14 @@
             ''
           );
 
-          if (matchesTargetPost(commentUrl, line)) {
+          if (matchesTargetPost(commentUrl, line, obj.id || obj.legacy_fbid || '')) {
             const commentId = String(obj.legacy_fbid || obj.id || '');
             const authorName = (obj.author && obj.author.name) ? String(obj.author.name).trim() : '';
             const rawAuthorUrl =
               (obj.author && (obj.author.url || obj.author.uri)) ||
               (obj.author && obj.author.id ? `https://www.facebook.com/${obj.author.id}` : '');
             const authorUrl = rawAuthorUrl ? cleanUrl(rawAuthorUrl) : '';
-            const commentText = obj.body && typeof obj.body.text === 'string' ? obj.body.text : '';
+            const commentText = bodyTextObj ? bodyTextObj.text : '';
             const isReply = Boolean(
               cur.inReply ||
               (typeof obj.depth === 'number' && obj.depth > 0) ||
@@ -356,6 +396,20 @@
       } catch (e) {}
     }
   }
+
+  // Flush buffered MAIN-world GraphQL comments when ISOLATED-world scraper requests them
+  window.addEventListener('message', function (event) {
+    if (event.source !== window) return;
+    const msg = event && event.data;
+    if (msg && msg.__FB_CMT_TAP_FLUSH__) {
+      const buf = window.__FB_CMT_TAP_BUFFER__;
+      if (Array.isArray(buf) && buf.length > 0) {
+        try {
+          window.postMessage({ __FB_CMT_TAP__: true, items: buf.slice() }, '*');
+        } catch (e) {}
+      }
+    }
+  });
 
   // Passive read-only tap on window.fetch
   const origFetch = window.fetch;
